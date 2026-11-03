@@ -18,6 +18,9 @@ public class shootertest extends LinearOpMode {
 
     private boolean lastUp, lastDown, lastRb, lastLb;
 
+
+
+
     @Override
     public void runOpMode() {
         shooter1 = hardwareMap.get(DcMotorEx.class, "shooter_left");

@@ -30,7 +30,9 @@ public final class RobotConfig {
 
     public static final double INTAKE_POWER = 1.0;
     public static final double INTAKE_REVERSE_POWER = -1.0;
-    public static final double INDEX_POWER = -0.24;
+    public static final double INDEX_POWER = -1;
+    public static final double NEGINDEX_POWER = 1;
+
 
     public static final double SHOOTER_TICKS_PER_REV = 28.0;
     public static final double SHOOTER_TARGET_RPM = 2350;

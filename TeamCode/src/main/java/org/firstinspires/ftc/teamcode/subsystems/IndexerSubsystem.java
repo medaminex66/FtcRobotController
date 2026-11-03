@@ -19,6 +19,10 @@ public class IndexerSubsystem {
         motor.setPower(RobotConfig.INDEX_POWER);
         feeding = true;
     }
+    public void negfeed() {
+        motor.setPower(RobotConfig.NEGINDEX_POWER);
+    }
+
 
     public void stop() {
         motor.setPower(0);
