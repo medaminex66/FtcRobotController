@@ -4,20 +4,12 @@ import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
 
-/**
- * Push the robot by hand and watch the three odometry pod readings.
- * Odometry pods plug into a motor's encoder port, so each pod is read through
- * the name of the motor whose port it's in. Change the three names below to match.
- */
 @TeleOp
 public class OdoPodTest extends LinearOpMode {
-
-    // Motor names whose ENCODER ports the pods are plugged into
     static final String LEFT_POD = "FLwheel";
     static final String RIGHT_POD = "FRwheel";
     static final String STRAFE_POD = "BRwheel";
 
-    // goBILDA 4-Bar pod: 2000 ticks/rev, 32mm wheel. Swingarm pod (48mm wheel) = 336.9
     static final double TICKS_PER_INCH = 505.3;
 
     DcMotor left, right, strafe;

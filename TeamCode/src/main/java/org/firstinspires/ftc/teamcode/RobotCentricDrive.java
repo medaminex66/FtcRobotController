@@ -7,12 +7,10 @@ import com.qualcomm.robotcore.hardware.DcMotorEx;
 
 @TeleOp(name="Robot Centric Mecanum Drive", group="Linear Opmode")
 public class RobotCentricDrive extends LinearOpMode {
-
     private static final double TURN_SCALE = 0.5;
 
     @Override
     public void runOpMode() {
-        // Initialize motors
         DcMotorEx frontLeft  = hardwareMap.get(DcMotorEx.class, "FLwheel");
         DcMotorEx frontRight = hardwareMap.get(DcMotorEx.class, "FRwheel");
         DcMotorEx backLeft   = hardwareMap.get(DcMotorEx.class, "BLwheel");
@@ -24,7 +22,6 @@ public class RobotCentricDrive extends LinearOpMode {
         waitForStart();
 
         while (opModeIsActive()) {
-
             double y = gamepad1.left_stick_y;
             double x = gamepad1.left_stick_x;
             double rx = gamepad1.right_stick_x * TURN_SCALE;

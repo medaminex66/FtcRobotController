@@ -9,7 +9,6 @@ import com.qualcomm.robotcore.util.Range;
 
 @TeleOp
 public class shootertest extends LinearOpMode {
-
     private static final double TICKS_PER_REV = 28.0;
     private static final double START_RPM = 500;
 
@@ -17,9 +16,6 @@ public class shootertest extends LinearOpMode {
     private double targetRpm = START_RPM;
 
     private boolean lastUp, lastDown, lastRb, lastLb;
-
-
-
 
     @Override
     public void runOpMode() {

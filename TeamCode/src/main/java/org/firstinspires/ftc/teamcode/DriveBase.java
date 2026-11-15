@@ -1,19 +1,18 @@
 package org.firstinspires.ftc.teamcode;
 
-import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
+import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
-import com.qualcomm.robotcore.hardware.IMU;
 
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
+import org.firstinspires.ftc.teamcode.subsystems.RobotConfig;
 
 @TeleOp
 public class DriveBase extends OpMode {
-
     private DcMotor FRwheel, FLwheel, BRwheel, BLwheel;
-    private IMU imu;
+    private GoBildaPinpointDriver pinpoint;
 
     private static final double DEADZONE = 0.09;
     private static final double TURN_SCALE = 0.7;
@@ -33,27 +32,23 @@ public class DriveBase extends OpMode {
             m.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         }
 
-        imu = hardwareMap.get(IMU.class, "imu");
-        imu.initialize(new IMU.Parameters(
-                new RevHubOrientationOnRobot(
-                        RevHubOrientationOnRobot.LogoFacingDirection.RIGHT,
-                        RevHubOrientationOnRobot.UsbFacingDirection.UP
-                )
-        ));
+        pinpoint = hardwareMap.get(GoBildaPinpointDriver.class, "pinpoint");
+        pinpoint.resetPosAndIMU();
     }
 
     @Override
     public void start() {
-        imu.resetYaw();
+        pinpoint.setHeading(0, AngleUnit.RADIANS);
     }
 
     @Override
     public void loop() {
         if (gamepad1.options) {
-            imu.resetYaw();
+            pinpoint.setHeading(0, AngleUnit.RADIANS);
         }
 
-        double heading = imu.getRobotYawPitchRollAngles().getYaw(AngleUnit.RADIANS);
+        pinpoint.update();
+        double heading = RobotConfig.PINPOINT_HEADING_SIGN * pinpoint.getHeading(AngleUnit.RADIANS);
 
         double x = applyDeadzone(Math.pow(-gamepad1.left_stick_x, 3));
         double y = applyDeadzone(Math.pow(-gamepad1.left_stick_y, 3));

@@ -11,7 +11,6 @@ import org.firstinspires.ftc.teamcode.subsystems.RobotConfig;
 import org.firstinspires.ftc.teamcode.subsystems.ShooterSubsystem;
 @TeleOp
 public class toptest extends OpMode {
-
     private static final double TRIGGER_THRESHOLD = 0.1;
 
     private IndexerSubsystem indexer;
@@ -27,10 +26,8 @@ public class toptest extends OpMode {
         shooter = new ShooterSubsystem(hardwareMap);
     }
 
-
     @Override
     public void loop() {
-
         if (gamepad1.dpadUpWasPressed()) shooter.adjustRpm(RobotConfig.SHOOTER_RPM_STEP);
         if (gamepad1.dpadDownWasPressed()) shooter.adjustRpm(-RobotConfig.SHOOTER_RPM_STEP);
 
@@ -53,6 +50,8 @@ public class toptest extends OpMode {
             indexer.stop();
         }
 
+        shooter.update();
+
         telemetry.addData("Target RPM", "%.0f", shooter.getTargetRpm());
         telemetry.addData("Left RPM", "%.0f", shooter.getLeftRpm());
         telemetry.addData("Right RPM", "%.0f", shooter.getRightRpm());
@@ -63,7 +62,6 @@ public class toptest extends OpMode {
 
     @Override
     public void stop() {
-
         indexer.stop();
         shooter.stop();
     }

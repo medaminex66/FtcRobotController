@@ -1,17 +1,19 @@
 package org.firstinspires.ftc.teamcode.subsystems;
 
-import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
+import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.HardwareMap;
-import com.qualcomm.robotcore.hardware.IMU;
 
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 
 public class DriveSubsystem {
-
     private final DcMotor frWheel, flWheel, brWheel, blWheel;
-    private final IMU imu;
+    private final GoBildaPinpointDriver pinpoint;
     private double heading;
+    private double headingOffset = 0;
+    private boolean fieldCentric = true;
+    private double speedPercent = 100;
+    private double turnPercent = 100;
 
     public DriveSubsystem(HardwareMap hardwareMap) {
         frWheel = hardwareMap.get(DcMotor.class, RobotConfig.FR_WHEEL);
@@ -29,21 +31,29 @@ public class DriveSubsystem {
             m.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         }
 
-        imu = hardwareMap.get(IMU.class, RobotConfig.IMU);
-        imu.initialize(new IMU.Parameters(
-                new RevHubOrientationOnRobot(
-                        RevHubOrientationOnRobot.LogoFacingDirection.RIGHT,
-                        RevHubOrientationOnRobot.UsbFacingDirection.UP
-                )
-        ));
+        pinpoint = hardwareMap.get(GoBildaPinpointDriver.class, RobotConfig.PINPOINT);
+        pinpoint.resetPosAndIMU();
+    }
+
+    public void setFieldCentric(boolean fieldCentric) {
+        this.fieldCentric = fieldCentric;
+    }
+
+    public boolean isFieldCentric() {
+        return fieldCentric;
     }
 
     public void drive(double stickX, double stickY, double stickTurn) {
-        heading = imu.getRobotYawPitchRollAngles().getYaw(AngleUnit.RADIANS);
+        double rx = applyDeadzone(Math.pow(stickTurn, 3)) * RobotConfig.TURN_SCALE * turnPercent / 100.0;
+        applyPowers(scaled(-stickX), scaled(stickY), rx);
+    }
 
-        double x = applyDeadzone(Math.pow(stickX, 3));
-        double y = applyDeadzone(Math.pow(stickY, 3));
-        double rx = applyDeadzone(Math.pow(stickTurn, 3)) * RobotConfig.TURN_SCALE;
+    public void driveWithTurn(double stickX, double stickY, double turnPower) {
+        applyPowers(scaled(-stickX), scaled(stickY), turnPower);
+    }
+
+    private void applyPowers(double x, double y, double rx) {
+        heading = fieldCentric ? rawYaw() - headingOffset : 0;
 
         double rotX = x * Math.cos(-heading) - y * Math.sin(-heading);
         double rotY = x * Math.sin(-heading) + y * Math.cos(-heading);
@@ -56,7 +66,20 @@ public class DriveSubsystem {
     }
 
     public void resetHeading() {
-        imu.resetYaw();
+        headingOffset = rawYaw();
+    }
+
+    private double rawYaw() {
+        pinpoint.update();
+        return RobotConfig.PINPOINT_HEADING_SIGN * pinpoint.getHeading(AngleUnit.RADIANS);
+    }
+
+    public double getYawRad() {
+        return rawYaw();
+    }
+
+    public String getPinpointStatus() {
+        return pinpoint.getDeviceStatus().name();
     }
 
     public double getHeadingDeg() {
@@ -68,6 +91,30 @@ public class DriveSubsystem {
         frWheel.setPower(0);
         blWheel.setPower(0);
         brWheel.setPower(0);
+    }
+
+    public void adjustSpeed(double deltaPercent) {
+        speedPercent = Math.max(10, Math.min(100, speedPercent + deltaPercent));
+    }
+
+    public void adjustTurnSpeed(double deltaPercent) {
+        turnPercent = Math.max(10, Math.min(100, turnPercent + deltaPercent));
+    }
+
+    public double getSpeedPercent() {
+        return speedPercent;
+    }
+
+    public double getTurnPercent() {
+        return turnPercent;
+    }
+
+    private double scaled(double stick) {
+        return shape(stick) * speedPercent / 100.0;
+    }
+
+    private static double shape(double stick) {
+        return applyDeadzone(Math.pow(stick, 3));
     }
 
     private static double applyDeadzone(double v) {
