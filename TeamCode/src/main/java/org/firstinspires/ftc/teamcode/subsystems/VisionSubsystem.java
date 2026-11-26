@@ -23,6 +23,7 @@ public class VisionSubsystem {
     private int tagCount = 0;
     private double txDeg = 0, tyDeg = 0, rollDeg = 0;
     private String debug = "";
+    private String rawStatus = "";
 
     public VisionSubsystem(HardwareMap hardwareMap) {
         limelight = hardwareMap.get(Limelight3A.class, RobotConfig.LIMELIGHT);
@@ -53,11 +54,6 @@ public class VisionSubsystem {
         tagCount = 0;
         debug = "";
 
-        LLResult result = limelight.getLatestResult();
-        if (result == null || !result.isValid()) return;
-        List<FiducialResult> fiducials = result.getFiducialResults();
-        if (fiducials == null) return;
-
         int first, groups;
         if (fixedCell >= 0) {
             first = RobotConfig.RED_FIRST_TAG + 4 * fixedCell;
@@ -66,6 +62,26 @@ public class VisionSubsystem {
             first = alliance == Alliance.RED ? RobotConfig.RED_FIRST_TAG : RobotConfig.BLUE_FIRST_TAG;
             groups = 2;
         }
+        String accept = first + "-" + (first + 4 * groups - 1);
+
+        if (!limelight.isConnected()) { rawStatus = "NOT CONNECTED - check USB / config name \"" + RobotConfig.LIMELIGHT + "\""; return; }
+        LLResult result = limelight.getLatestResult();
+        if (result == null) { rawStatus = "no result yet (Limelight still booting?)"; return; }
+        if (!result.isValid()) {
+            rawStatus = String.format("no valid target  (pipeline %d, want %d, stale %d ms)",
+                    result.getPipelineIndex(), RobotConfig.LIMELIGHT_PIPELINE, result.getStaleness());
+            return;
+        }
+        List<FiducialResult> fiducials = result.getFiducialResults();
+        if (fiducials == null || fiducials.isEmpty()) {
+            rawStatus = String.format("valid result but 0 AprilTags (pipeline %d is not an AprilTag pipeline?)",
+                    result.getPipelineIndex());
+            return;
+        }
+        StringBuilder ids = new StringBuilder();
+        for (FiducialResult fid : fiducials) ids.append(ids.length() == 0 ? "" : ", ").append(fid.getFiducialId());
+        rawStatus = "sees tags " + ids + "   (target accepts " + accept + ")";
+
         int[] count = new int[2];
         double[] sumTx = new double[2], sumTy = new double[2], sumRoll = new double[2];
 
@@ -132,6 +148,11 @@ public class VisionSubsystem {
 
     public double getRollDeg() {
         return rollDeg;
+    }
+
+    /** What the Limelight sees before the alliance/cell filter. */
+    public String getRawStatus() {
+        return rawStatus;
     }
 
     public String getDebug() {

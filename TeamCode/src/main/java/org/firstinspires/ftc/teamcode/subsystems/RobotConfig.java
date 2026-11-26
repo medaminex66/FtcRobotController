@@ -22,7 +22,7 @@ public final class RobotConfig {
     public static final DcMotorSimple.Direction FL_DIRECTION = DcMotorSimple.Direction.FORWARD;
     public static final DcMotorSimple.Direction BR_DIRECTION = DcMotorSimple.Direction.REVERSE;
     public static final DcMotorSimple.Direction BL_DIRECTION = DcMotorSimple.Direction.FORWARD;
-    public static final DcMotorSimple.Direction INTAKE_DIRECTION = DcMotorSimple.Direction.FORWARD;
+    public static final DcMotorSimple.Direction INTAKE_DIRECTION = DcMotorSimple.Direction.REVERSE;
     public static final DcMotorSimple.Direction INDEXER_DIRECTION = DcMotorSimple.Direction.FORWARD;
     public static final DcMotorSimple.Direction SHOOTER_RIGHT_DIRECTION = DcMotorSimple.Direction.FORWARD;
     public static final DcMotorSimple.Direction SHOOTER_LEFT_DIRECTION = DcMotorSimple.Direction.REVERSE;
@@ -30,10 +30,10 @@ public final class RobotConfig {
     public static final double DEADZONE = 0.09;
     public static final double TURN_SCALE = -0.7;
 
-    public static final double INTAKE_POWER = 1.0;
-    public static final double INTAKE_REVERSE_POWER = -1.0;
-    public static final double INDEX_POWER = -1;
-    public static final double NEGINDEX_POWER = 1;
+    public static final double INTAKE_POWER = 0.9;
+    public static final double INTAKE_REVERSE_POWER = -0.9;
+    public static final double INDEX_POWER = -0.8;
+    public static final double NEGINDEX_POWER = 0.65;
     public static final double INDEX_SPEED_STEP = 5;
     public static boolean INDEXER_USE_VELOCITY = true;
     public static double INDEXER_MAX_TPS = 2960;
@@ -45,6 +45,7 @@ public final class RobotConfig {
     public static final double SHOOTER_RPM_TOLERANCE = 50;
     public static final double SHOOTER_MAX_RPM = 6000;
     public static final double SHOOTER_RPM_STEP = 50;
+    public static final double SHOOTER_REVERSE_POWER = -0.9; // LT "reverse all"
 
     public static final int LIMELIGHT_PIPELINE = 0;
     public static final int[] GOAL_TAG_IDS = {34, 35, 36, 37};
@@ -53,22 +54,29 @@ public final class RobotConfig {
     public static final double ALIGN_TOLERANCE_DEG = 2.0;
 
     public static double SHOOTER_NOMINAL_VOLTS = 12.0;
-    public static double SHOOTER_LEFT_KS = 0.2346;
-    public static double SHOOTER_LEFT_KV = 0.000208;
-    public static double SHOOTER_RIGHT_KS = 0.2096;
-    public static double SHOOTER_RIGHT_KV = 0.000218;
-    public static double SHOOTER_KP = 0.0006;
-    public static double SHOOTER_KI = 0.0003;
+    public static double SHOOTER_LEFT_KS = 0.1761;
+    public static double SHOOTER_LEFT_KV = 0.0001940;
+    public static double SHOOTER_RIGHT_KS = 0.2820;
+    public static double SHOOTER_RIGHT_KV = 0.0002281;
+    public static double SHOOTER_KP = 0.00700;
+    public static double SHOOTER_KI = 0.00070;
     public static double SHOOTER_KD = 0.0;
     public static double SHOOTER_I_ZONE_RPM = 150;
     public static double SHOOTER_I_MAX_POWER = 0.15;
 
     public static final String[] SPOT_NAMES = {"SPOT 1 (close)", "SPOT 2 (middle)", "SPOT 3 (far)"};
-    public static double[] NECTAR_SPOT_RPMS = {3025, 2900, 3225};
+    public static double[] NECTAR_SPOT_RPMS = {3050, 2900, 3225};
     public static double[] POLLEN_SPOT_RPMS = {2100, 2400, 2800};
 
-    public static double[] SHOT_DISTANCES_IN = {36, 60, 84, 108};
-    public static double[] SHOT_RPMS =         {2100, 2350, 2700, 3100};
+    // Distance -> RPM maps, one per piece. The robot draws straight lines between the points
+    // (linear interpolation) and holds the end value past the closest / farthest point.
+    // Fill these from the PHOTO screen of "Tune 6: Shot Map + PIDF". Distances must go up.
+    // An empty map means "no map": TeleOp uses the spot RPMs instead.
+    // NECTAR: tuned with Tune 6 (photo 2026-11-25)
+    public static double[] NECTAR_MAP_DIST_IN = {45.8, 55.2, 61.1, 66.0, 74.9, 81.9};
+    public static double[] NECTAR_MAP_RPM     = {2400, 3075, 3000, 3200, 3300, 3425};
+    public static double[] POLLEN_MAP_DIST_IN = {};
+    public static double[] POLLEN_MAP_RPM     = {};
 
     public static final int RED_FIRST_TAG = 30;
     public static final int BLUE_FIRST_TAG = 38;
@@ -86,4 +94,14 @@ public final class RobotConfig {
     public static double AIM_TOLERANCE_DEG = 1.5;
     public static double AIM_OFFSET_DEG = 0.0;
     public static double AIM_TURN_DIRECTION = -1.0;
+
+    // TeleOp: run the intake automatically while the robot spins faster than this
+    public static double INTAKE_SPIN_DEG_PER_S = 180;   // raise if it kicks in too easily
+    public static double INTAKE_SPIN_LINGER_S = 0.3;    // keep running this long after the spin slows
+
+    // TeleOp heading hold (Pinpoint keeps the robot straight when you aren't turning)
+    public static double HEADING_HOLD_KP = 1.2;          // turn power per radian of drift
+    public static double HEADING_HOLD_MAX = 0.3;         // max correction turn power
+    public static double HEADING_HOLD_SETTLE_S = 0.2;    // wait after releasing turn stick before locking
+    public static double HEADING_HOLD_DIRECTION = 1.0;   // flip to -1 if it turns the wrong way
 }

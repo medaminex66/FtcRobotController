@@ -1,7 +1,6 @@
 package org.firstinspires.ftc.teamcode.tuning;
 
 import com.qualcomm.hardware.lynx.LynxModule;
-import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 
@@ -19,8 +18,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-@Disabled
-@TeleOp(name = "Tune 5: Shot Table", group = "Tuning")
+@TeleOp(name = "Tune 5: Shot Curve", group = "Tuning")
 public class Tune5ShotTable extends OpMode {
     private static final String FILE = "/sdcard/FIRST/shot_table.txt";
 
@@ -80,7 +78,7 @@ public class Tune5ShotTable extends OpMode {
         if (gamepad1.dpadDownWasPressed()) rpm -= 25;
         if (gamepad1.dpadRightWasPressed()) rpm += 100;
         if (gamepad1.dpadLeftWasPressed()) rpm -= 100;
-        if (gamepad1.bWasPressed() && targeting.hasDistance()) rpm = DistanceRpm.tableRpm(targeting.getDistanceIn());
+        if (gamepad1.bWasPressed() && targeting.hasDistance()) rpm = DistanceRpm.rpmFor(targeting.getDistanceIn());
 
         shooter.setTargetRpm(rpm);
         if (gamepad1.right_bumper) shooter.spinUp(); else shooter.stop();
@@ -92,7 +90,7 @@ public class Tune5ShotTable extends OpMode {
         else intake.stop();
 
         if (gamepad1.yWasPressed() && targeting.hasTarget()) {
-            points.add(new double[]{targeting.getDistanceIn(), rpm});
+            points.add(new double[]{targeting.getDistanceIn(), rpm, vision.getTyDeg()});
             points.sort((p, q) -> Double.compare(p[0], q[0]));
             save();
         }
@@ -105,39 +103,33 @@ public class Tune5ShotTable extends OpMode {
         if (targeting.hasDistance()) {
             telemetry.addData("DISTANCE (in)", "%.1f", targeting.getDistanceIn());
             telemetry.addData("Aimed", targeting.isAimed() ? "YES" : "no (hold LB)");
-            telemetry.addData("Current table says", "%.0f RPM  (B = use)", DistanceRpm.tableRpm(targeting.getDistanceIn()));
+            telemetry.addData("Nectar map says", "%.0f RPM  (B = use)", DistanceRpm.rpmFor(targeting.getDistanceIn()));
         }
         telemetry.addData("SHOOT RPM", "%.0f", rpm);
         telemetry.addData("Left / Right RPM", "%.0f / %.0f", shooter.getLeftRpm(), shooter.getRightRpm());
         telemetry.addData("At speed", shooter.atSpeed() ? "YES" : "no");
         telemetry.addLine();
         telemetry.addLine(String.format(Locale.US, "Saved points (%d)  Y = save, X = undo  %s", points.size(), saveStatus));
-        for (double[] p : points) {
-            telemetry.addLine(String.format(Locale.US, "  %.0f in -> %.0f RPM", p[0], p[1]));
-        }
-        telemetry.addLine();
-        telemetry.addLine(javaLines());
+        telemetry.addLine("Type these into the Shot Curve page (distance, rpm):");
+        telemetry.addLine(csvLines());
         telemetry.update();
     }
 
-    private String javaLines() {
-        StringBuilder d = new StringBuilder(), r = new StringBuilder();
-        for (int i = 0; i < points.size(); i++) {
-            if (i > 0) {
-                d.append(", ");
-                r.append(", ");
-            }
-            d.append(String.format(Locale.US, "%.0f", points.get(i)[0]));
-            r.append(String.format(Locale.US, "%.0f", points.get(i)[1]));
+    /** One "distance, rpm" line per saved shot, ready to paste into the Shot Curve page. */
+    private String csvLines() {
+        StringBuilder sb = new StringBuilder();
+        for (double[] p : points) {
+            sb.append(String.format(Locale.US, "%.1f, %.0f\n", p[0], p[1]));
         }
-        return "public static double[] SHOT_DISTANCES_IN = {" + d + "};\n"
-                + "public static double[] SHOT_RPMS =         {" + r + "};";
+        return sb.toString();
     }
 
     private void save() {
         try (FileWriter w = new FileWriter(FILE)) {
-            w.write(javaLines());
-            w.write("\n");
+            w.write("distance_in, rpm, ty_deg\n");
+            for (double[] p : points) {
+                w.write(String.format(Locale.US, "%.1f, %.0f, %.2f\n", p[0], p[1], p[2]));
+            }
             saveStatus = "(saved)";
         } catch (Exception e) {
             saveStatus = "(file save failed: copy from screen)";

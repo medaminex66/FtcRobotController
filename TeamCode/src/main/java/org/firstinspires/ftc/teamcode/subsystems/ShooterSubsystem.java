@@ -20,6 +20,24 @@ public class ShooterSubsystem {
     private final MotorLoop leftLoop = new MotorLoop();
     private final MotorLoop rightLoop = new MotorLoop();
 
+    /**
+     * PIDF values for ONE OpMode (e.g. an auto's INIT menu). They only live in this
+     * ShooterSubsystem object, so changing them never touches RobotConfig / TeleOp.
+     * kF scales the tuned kV of each side (1.0 = RobotConfig's kV).
+     */
+    public static class Gains {
+        public double kP = RobotConfig.SHOOTER_KP;
+        public double kI = RobotConfig.SHOOTER_KI;
+        public double kD = RobotConfig.SHOOTER_KD;
+        public double kF = 1.0;
+    }
+
+    private Gains gains = null; // null = use RobotConfig (live, so the tuning OpModes still work)
+
+    public void setGains(Gains gains) {
+        this.gains = gains;
+    }
+
     public ShooterSubsystem(HardwareMap hardwareMap) {
         left = hardwareMap.get(DcMotorEx.class, RobotConfig.SHOOTER_LEFT);
         right = hardwareMap.get(DcMotorEx.class, RobotConfig.SHOOTER_RIGHT);
@@ -42,10 +60,14 @@ public class ShooterSubsystem {
         volts = 0.9 * volts + 0.1 * battery.getVoltage();
 
         double target = spinning ? targetRpm : 0;
+        double kP = gains != null ? gains.kP : RobotConfig.SHOOTER_KP;
+        double kI = gains != null ? gains.kI : RobotConfig.SHOOTER_KI;
+        double kD = gains != null ? gains.kD : RobotConfig.SHOOTER_KD;
+        double kF = gains != null ? gains.kF : 1.0;
         left.setPower(leftLoop.calculate(target, getLeftRpm(),
-                RobotConfig.SHOOTER_LEFT_KS, RobotConfig.SHOOTER_LEFT_KV, dt, volts));
+                RobotConfig.SHOOTER_LEFT_KS, RobotConfig.SHOOTER_LEFT_KV * kF, kP, kI, kD, dt, volts));
         right.setPower(rightLoop.calculate(target, getRightRpm(),
-                RobotConfig.SHOOTER_RIGHT_KS, RobotConfig.SHOOTER_RIGHT_KV, dt, volts));
+                RobotConfig.SHOOTER_RIGHT_KS, RobotConfig.SHOOTER_RIGHT_KV * kF, kP, kI, kD, dt, volts));
     }
 
     public void spinUp() {
@@ -121,7 +143,8 @@ public class ShooterSubsystem {
         double lastError = 0;
         double lastPower = 0;
 
-        double calculate(double target, double measured, double kS, double kV, double dt, double volts) {
+        double calculate(double target, double measured, double kS, double kV,
+                         double kP, double kI, double kD, double dt, double volts) {
             if (target <= 0) {
                 reset();
                 return 0;
@@ -132,17 +155,17 @@ public class ShooterSubsystem {
                 integral += error * dt;
             }
 
-            if (RobotConfig.SHOOTER_KI > 0) {
-                double maxIntegral = RobotConfig.SHOOTER_I_MAX_POWER / RobotConfig.SHOOTER_KI;
+            if (kI > 0) {
+                double maxIntegral = RobotConfig.SHOOTER_I_MAX_POWER / kI;
                 integral = Range.clip(integral, -maxIntegral, maxIntegral);
             }
             double derivative = dt > 0 ? (error - lastError) / dt : 0;
             lastError = error;
 
             double power = kS + kV * target
-                    + RobotConfig.SHOOTER_KP * error
-                    + RobotConfig.SHOOTER_KI * integral
-                    + RobotConfig.SHOOTER_KD * derivative;
+                    + kP * error
+                    + kI * integral
+                    + kD * derivative;
             power *= RobotConfig.SHOOTER_NOMINAL_VOLTS / volts;
 
             lastPower = Range.clip(power, 0, 1);

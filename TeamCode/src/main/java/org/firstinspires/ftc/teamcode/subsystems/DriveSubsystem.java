@@ -3,17 +3,27 @@ package org.firstinspires.ftc.teamcode.subsystems;
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.HardwareMap;
+import com.qualcomm.robotcore.util.ElapsedTime;
+import com.qualcomm.robotcore.util.Range;
 
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
+import org.firstinspires.ftc.robotcore.external.navigation.UnnormalizedAngleUnit;
 
 public class DriveSubsystem {
     private final DcMotor frWheel, flWheel, brWheel, blWheel;
     private final GoBildaPinpointDriver pinpoint;
     private double heading;
     private double headingOffset = 0;
-    private boolean fieldCentric = true;
+    private boolean fieldCentric = true; // field-centric by default
     private double speedPercent = 100;
     private double turnPercent = 100;
+
+    // Heading hold: while driving without turning, the Pinpoint keeps the robot pointed straight.
+    private boolean headingHold = true;
+    private boolean holding = false;
+    private double holdHeading = 0;
+    private double holdCorrection = 0;
+    private final ElapsedTime settleTimer = new ElapsedTime();
 
     public DriveSubsystem(HardwareMap hardwareMap) {
         frWheel = hardwareMap.get(DcMotor.class, RobotConfig.FR_WHEEL);
@@ -45,15 +55,59 @@ public class DriveSubsystem {
 
     public void drive(double stickX, double stickY, double stickTurn) {
         double rx = applyDeadzone(Math.pow(stickTurn, 3)) * RobotConfig.TURN_SCALE * turnPercent / 100.0;
-        applyPowers(scaled(-stickX), scaled(stickY), rx);
+        double x = scaled(-stickX), y = scaled(stickY);
+        double yaw = rawYaw();
+
+        boolean translating = x != 0 || y != 0;
+        if (!headingHold || rx != 0 || !translating) {
+            // Driver is turning, or standing still: follow the robot's real heading.
+            settleTimer.reset();
+            holding = false;
+            holdHeading = yaw;
+            holdCorrection = 0;
+        } else if (settleTimer.seconds() < RobotConfig.HEADING_HOLD_SETTLE_S) {
+            // Just let go of the turn stick: let the robot stop rotating before locking on.
+            holding = false;
+            holdHeading = yaw;
+            holdCorrection = 0;
+        } else {
+            holding = true;
+            double error = Math.atan2(Math.sin(holdHeading - yaw), Math.cos(holdHeading - yaw));
+            holdCorrection = Range.clip(RobotConfig.HEADING_HOLD_KP * error,
+                    -RobotConfig.HEADING_HOLD_MAX, RobotConfig.HEADING_HOLD_MAX)
+                    * RobotConfig.HEADING_HOLD_DIRECTION;
+            rx = holdCorrection;
+        }
+        applyPowers(x, y, rx, yaw);
     }
 
     public void driveWithTurn(double stickX, double stickY, double turnPower) {
-        applyPowers(scaled(-stickX), scaled(stickY), turnPower);
+        // Something else (auto-aim) is steering: drop the hold so it re-locks afterwards.
+        settleTimer.reset();
+        holding = false;
+        double yaw = rawYaw();
+        holdHeading = yaw;
+        applyPowers(scaled(-stickX), scaled(stickY), turnPower, yaw);
     }
 
-    private void applyPowers(double x, double y, double rx) {
-        heading = fieldCentric ? rawYaw() - headingOffset : 0;
+    public void setHeadingHold(boolean on) {
+        headingHold = on;
+    }
+
+    public boolean isHeadingHold() {
+        return headingHold;
+    }
+
+    public boolean isHoldingHeading() {
+        return holding;
+    }
+
+    public double getHoldCorrection() {
+        return holdCorrection;
+    }
+
+    private void applyPowers(double x, double y, double rx, double yaw) {
+        heading = fieldCentric ? yaw - headingOffset : 0;
 
         double rotX = x * Math.cos(-heading) - y * Math.sin(-heading);
         double rotY = x * Math.sin(-heading) + y * Math.cos(-heading);
@@ -76,6 +130,11 @@ public class DriveSubsystem {
 
     public double getYawRad() {
         return rawYaw();
+    }
+
+    /** How fast the robot is spinning, in degrees per second (from the Pinpoint, either direction). */
+    public double getTurnRateDegPerSec() {
+        return Math.abs(pinpoint.getHeadingVelocity(UnnormalizedAngleUnit.DEGREES));
     }
 
     public String getPinpointStatus() {
