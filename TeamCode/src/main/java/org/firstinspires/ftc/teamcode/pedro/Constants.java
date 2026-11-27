@@ -18,10 +18,12 @@ import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 
 public class Constants {
     public static MecanumConfig drivetrainConfig = new MecanumConfig(c -> {
-        c.frontLeftName.set("FLwheel");
-        c.frontRightName.set("FRwheel");
-        c.backLeftName.set("BLwheel");
-        c.backRightName.set("BRwheel");
+        // The robot's front is rotated 90° from the hardware names (TeleOp feeds the forward
+        // stick into DriveSubsystem's "x"). This rotated mapping matches TeleOp — don't "fix" it.
+        c.frontLeftName.set("FRwheel");
+        c.frontRightName.set("BRwheel");
+        c.backLeftName.set("FLwheel");
+        c.backRightName.set("BLwheel");
         c.frontLeftDirection.set(DcMotorSimple.Direction.REVERSE);
         c.frontRightDirection.set(DcMotorSimple.Direction.FORWARD);
         c.backLeftDirection.set(DcMotorSimple.Direction.REVERSE);
@@ -30,8 +32,9 @@ public class Constants {
     public static PinpointConfig localizerConfig = new PinpointConfig(c -> {
         c.name.set("pinpoint");
         c.podType.set(GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD);
-        c.xPodOffset.set(2.3736585782268858);
-        c.yPodOffset.set(-2.175274345818467);
+        c.xPodOffset.set(2.730100136103593);
+        c.yPodOffset.set(-0.3909826654148853);
+        // REVERSED: with FORWARD, pushing the robot forward made Pedro's pose go backward (2026-11-27 push test).
         c.xPodDirection.set(GoBildaPinpointDriver.EncoderDirection.REVERSED);
         c.yPodDirection.set(GoBildaPinpointDriver.EncoderDirection.FORWARD);
         c.globalDistanceUnit.set(DistanceUnit.INCH);

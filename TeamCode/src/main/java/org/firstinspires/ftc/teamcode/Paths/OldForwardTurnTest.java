@@ -14,12 +14,14 @@ import static com.pedropathing.ivy.commands.Commands.*;
 import static com.pedropathing.ivy.groups.Groups.sequential;
 import static com.pedropathing.ivy.pedro.PedroCommands.follow;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 
-@Autonomous(name = "AutoPath (paths only)", group = "Autonomous")
-public class autopathy extends LinearOpMode {
+@Disabled  // old: made before the robot's front was turned 90°
+@Autonomous(name = "Old: Forward + Turn Test", group = "Old")
+public class OldForwardTurnTest extends LinearOpMode {
 
     private Follower follower;
 

@@ -7,6 +7,7 @@ import com.pedropathing.math.Pose;
 import com.pedropathing.paths.Path;
 import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.util.ElapsedTime;
 import com.qualcomm.robotcore.util.Range;
@@ -23,8 +24,9 @@ import org.firstinspires.ftc.teamcode.util.DriverMenu;
 
 import java.util.function.BooleanSupplier;
 
-@Autonomous(name = "AutoPath", group = "Autonomous")
-public class PathTest1 extends LinearOpMode {
+@Disabled  // old: made before the robot's front was turned 90°
+@Autonomous(name = "Old: AutoPath (shoot + corner)", group = "Old")
+public class OldAutoPath extends LinearOpMode {
 
     private static final double PATH1_TIMEOUT_S = 2.0;
     private static final double PATH2_TIMEOUT_S = 3.0;

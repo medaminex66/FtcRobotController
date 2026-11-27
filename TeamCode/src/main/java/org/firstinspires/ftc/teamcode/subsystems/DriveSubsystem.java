@@ -14,11 +14,10 @@ public class DriveSubsystem {
     private final GoBildaPinpointDriver pinpoint;
     private double heading;
     private double headingOffset = 0;
-    private boolean fieldCentric = true; // field-centric by default
+    private boolean fieldCentric = true;
     private double speedPercent = 100;
     private double turnPercent = 100;
 
-    // Heading hold: while driving without turning, the Pinpoint keeps the robot pointed straight.
     private boolean headingHold = true;
     private boolean holding = false;
     private double holdHeading = 0;
@@ -60,13 +59,11 @@ public class DriveSubsystem {
 
         boolean translating = x != 0 || y != 0;
         if (!headingHold || rx != 0 || !translating) {
-            // Driver is turning, or standing still: follow the robot's real heading.
             settleTimer.reset();
             holding = false;
             holdHeading = yaw;
             holdCorrection = 0;
         } else if (settleTimer.seconds() < RobotConfig.HEADING_HOLD_SETTLE_S) {
-            // Just let go of the turn stick: let the robot stop rotating before locking on.
             holding = false;
             holdHeading = yaw;
             holdCorrection = 0;
@@ -82,7 +79,6 @@ public class DriveSubsystem {
     }
 
     public void driveWithTurn(double stickX, double stickY, double turnPower) {
-        // Something else (auto-aim) is steering: drop the hold so it re-locks afterwards.
         settleTimer.reset();
         holding = false;
         double yaw = rawYaw();
@@ -132,7 +128,6 @@ public class DriveSubsystem {
         return rawYaw();
     }
 
-    /** How fast the robot is spinning, in degrees per second (from the Pinpoint, either direction). */
     public double getTurnRateDegPerSec() {
         return Math.abs(pinpoint.getHeadingVelocity(UnnormalizedAngleUnit.DEGREES));
     }

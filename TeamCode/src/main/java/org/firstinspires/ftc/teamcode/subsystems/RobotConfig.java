@@ -39,6 +39,16 @@ public final class RobotConfig {
     public static double INDEXER_MAX_TPS = 2960;
     public static double INDEXER_SPEED_FRACTION = 0.67;
     public static double INDEXER_P_SCALE = 0.25;
+    // Jam guard: if the indexer is told to run but its encoder barely moves, it's jammed
+    // (a stalled corkscrew pulls huge current and drags the battery down). It then backs up
+    // for INDEXER_UNJAM_BACK_S and goes forward again by itself.
+    public static boolean INDEXER_JAM_DETECT = true;
+    public static double INDEXER_JAM_GRACE_S = 0.25;   // ignore the first moment while it spins up
+    public static double INDEXER_JAM_TIME_S = 0.15;    // this long with no movement = jammed
+    public static double INDEXER_JAM_MIN_TPS = 150;    // slower than this (ticks/s) counts as "not moving"
+    // Anti-jam: on a jam, run the indexer backwards this long at this power, then go forward again
+    public static double INDEXER_UNJAM_BACK_S = 0.2;
+    public static double INDEXER_UNJAM_POWER = 0.5;
 
     public static final double SHOOTER_TICKS_PER_REV = 28.0;
     public static final double SHOOTER_TARGET_RPM = 2350;
@@ -61,12 +71,22 @@ public final class RobotConfig {
     public static double SHOOTER_KP = 0.00700;
     public static double SHOOTER_KI = 0.00070;
     public static double SHOOTER_KD = 0.0;
+    // POLLEN shots (TeleOp + the autos' starting values) use these instead. Proven in Full Auto
+    // on 2026-11-27 (with POLLEN far spot = 2530 RPM, indexer 55%).
+    // NECTAR keeps SHOOTER_KP / KI / KD above. KF scales the tuned kV (1.0 = as tuned).
+    public static double POLLEN_SHOOTER_KP = 0.0115;
+    public static double POLLEN_SHOOTER_KI = 0.0126;
+    public static double POLLEN_SHOOTER_KD = 0.0002;
+    public static double POLLEN_SHOOTER_KF = 1.00;
+    // TeleOp indexer (corkscrew) starting speeds per piece; the INIT/driver menu can change them
+    public static double NECTAR_INDEXER_PERCENT = 90;
+    public static double POLLEN_INDEXER_PERCENT = 55;
     public static double SHOOTER_I_ZONE_RPM = 150;
     public static double SHOOTER_I_MAX_POWER = 0.15;
 
     public static final String[] SPOT_NAMES = {"SPOT 1 (close)", "SPOT 2 (middle)", "SPOT 3 (far)"};
     public static double[] NECTAR_SPOT_RPMS = {3050, 2900, 3225};
-    public static double[] POLLEN_SPOT_RPMS = {2100, 2400, 2800};
+    public static double[] POLLEN_SPOT_RPMS = {2100, 2400, 2530}; // far = the autos' start spot (was 2800)
 
     // Distance -> RPM maps, one per piece. The robot draws straight lines between the points
     // (linear interpolation) and holds the end value past the closest / farthest point.
@@ -96,7 +116,7 @@ public final class RobotConfig {
     public static double AIM_TURN_DIRECTION = -1.0;
 
     // TeleOp: run the intake automatically while the robot spins faster than this
-    public static double INTAKE_SPIN_DEG_PER_S = 180;   // raise if it kicks in too easily
+    public static double INTAKE_SPIN_DEG_PER_S = 250;   // raise if it kicks in too easily
     public static double INTAKE_SPIN_LINGER_S = 0.3;    // keep running this long after the spin slows
 
     // TeleOp heading hold (Pinpoint keeps the robot straight when you aren't turning)

@@ -46,9 +46,11 @@ public class MainTeleOp extends OpMode {
     private AimMode aimMode = AimMode.TOGGLE_SQUARE;
     private boolean centering = false;
     private boolean shotFeeding = false;
-    private boolean wasAtSpeed = false;
     private final ElapsedTime spinTimer = new ElapsedTime();
     private boolean pollen = false;
+    private final ShooterSubsystem.Gains pollenGains = new ShooterSubsystem.Gains();
+    private double nectarIndexerPct = RobotConfig.NECTAR_INDEXER_PERCENT;
+    private double pollenIndexerPct = RobotConfig.POLLEN_INDEXER_PERCENT;
     private int spot = 0;
     private double manualRpm = RobotConfig.SHOOTER_TARGET_RPM;
     private double rpmTrim = 0;
@@ -65,8 +67,7 @@ public class MainTeleOp extends OpMode {
         drive.setHeadingHold(true); // rotational PID on by default
         intake = new IntakeSubsystem(hardwareMap);
         indexer = new IndexerSubsystem(hardwareMap);
-        // Starting speeds (both start at 100%): indexer 90%, intake 98%
-        indexer.adjustSpeed(90 - indexer.getSpeedPercent());
+        // Starting speeds (both start at 100%): indexer per piece (set every loop), intake 98%
         intake.adjustSpeed(98 - intake.getSpeedPercent());
         shooter = new ShooterSubsystem(hardwareMap);
         vision = new VisionSubsystem(hardwareMap);
@@ -89,9 +90,12 @@ public class MainTeleOp extends OpMode {
             .add("RPM trim", () -> String.format("%+.0f", rpmTrim),
                         () -> rpmTrim += step,
                         () -> rpmTrim -= step)
-            .add("Indexer speed", () -> String.format("%.0f%%", indexer.getSpeedPercent()),
-                        () -> indexer.adjustSpeed(RobotConfig.INDEX_SPEED_STEP),
-                        () -> indexer.adjustSpeed(-RobotConfig.INDEX_SPEED_STEP))
+            .add("Indexer NECTAR", () -> String.format("%.0f%%", nectarIndexerPct),
+                        () -> nectarIndexerPct = Range.clip(nectarIndexerPct + RobotConfig.INDEX_SPEED_STEP, 0, 100),
+                        () -> nectarIndexerPct = Range.clip(nectarIndexerPct - RobotConfig.INDEX_SPEED_STEP, 0, 100))
+            .add("Indexer POLLEN", () -> String.format("%.0f%%", pollenIndexerPct),
+                        () -> pollenIndexerPct = Range.clip(pollenIndexerPct + RobotConfig.INDEX_SPEED_STEP, 0, 100),
+                        () -> pollenIndexerPct = Range.clip(pollenIndexerPct - RobotConfig.INDEX_SPEED_STEP, 0, 100))
             .add("Intake speed", () -> String.format("%.0f%%", intake.getSpeedPercent()),
                         () -> intake.adjustSpeed(10),
                         () -> intake.adjustSpeed(-10))
@@ -162,10 +166,24 @@ public class MainTeleOp extends OpMode {
 
         // LB (hold) = NECTAR shot RPMs, released = POLLEN
         pollen = !(gamepad1.left_bumper || gamepad2.left_bumper);
+        // POLLEN = its own shooter PIDF; NECTAR = RobotConfig's normal SHOOTER_KP / KI / KD
+        if (pollen) {
+            pollenGains.kP = RobotConfig.POLLEN_SHOOTER_KP;
+            pollenGains.kI = RobotConfig.POLLEN_SHOOTER_KI;
+            pollenGains.kD = RobotConfig.POLLEN_SHOOTER_KD;
+            pollenGains.kF = RobotConfig.POLLEN_SHOOTER_KF;
+            shooter.setGains(pollenGains);
+        } else {
+            shooter.setGains(null);
+        }
+        // Indexer speed per piece (POLLEN 55%, NECTAR 90% to start)
+        double indexerPct = pollen ? pollenIndexerPct : nectarIndexerPct;
+        indexer.adjustSpeed(indexerPct - indexer.getSpeedPercent());
         boolean y1 = gamepad1.triangleWasPressed(), y2 = gamepad2.triangleWasPressed();
         if (y1 || y2) spot = (spot + 1) % 4;
         double baseRpm = spotRpm();
-        if (aimWanted) baseRpm = DistanceRpm.rpmOr(targeting, baseRpm, pollen);
+        // Distance map is NECTAR only; POLLEN always uses its spot / manual RPM
+        if (aimWanted && !pollen) baseRpm = DistanceRpm.rpmOr(targeting, baseRpm, false);
         shooter.setTargetRpm(baseRpm + rpmTrim);
 
         boolean outtakeAll = gamepad1.left_trigger > TRIGGER_THRESHOLD || gamepad2.left_trigger > TRIGGER_THRESHOLD;
@@ -187,14 +205,6 @@ public class MainTeleOp extends OpMode {
             shooter.update();
         }
 
-        // Shake both controllers the moment the shooter reaches speed (RB held)
-        boolean upToSpeed = shooting && shooter.atSpeed();
-        if (upToSpeed && !wasAtSpeed) {
-            gamepad1.rumble(400);
-            gamepad2.rumble(400);
-        }
-        wasAtSpeed = upToSpeed;
-
         boolean intakeIn = gamepad1.right_trigger > TRIGGER_THRESHOLD || gamepad2.right_trigger > TRIGGER_THRESHOLD;
         boolean indexFwd = gamepad1.cross || gamepad2.cross;
         boolean indexBack = gamepad1.circle || gamepad2.circle;
@@ -214,6 +224,16 @@ public class MainTeleOp extends OpMode {
         else if (indexFwd) indexer.feed();
         else if (indexBack) indexer.negfeed();
         else indexer.stop();
+
+        // Indexer anti-jam: the subsystem backs the indexer up and goes forward again by itself.
+        // Buzz both drivers so they know it jammed (the only rumble in TeleOp).
+        if (indexer.consumeJamEvent()) {
+            gamepad1.rumbleBlips(3);
+            gamepad2.rumbleBlips(3);
+        }
+        if (indexer.isJammed()) {
+            telemetry.addData("INDEXER", ">>> JAMMED - backing up, then trying again <<<");
+        }
 
         boolean ready = aimWanted && targeting.isAimed() && shooter.atSpeed();
         telemetry.addData("READY TO SHOOT", ready ? ">>> YES <<<" : "no");
@@ -239,14 +259,20 @@ public class MainTeleOp extends OpMode {
                     Math.toDegrees(yawRad), pinpointStatus);
         }
         if (DistanceRpm.ENABLED && targeting.hasDistance()) {
-            telemetry.addData("Distance (in)", "%.1f%s   %s map RPM %s", targeting.getDistanceIn(),
-                    targeting.hasTarget() ? "" : " (last seen)", pollen ? "POLLEN" : "NECTAR",
-                    DistanceRpm.hasMap(pollen)
-                            ? String.format("%.0f", DistanceRpm.rpmFor(targeting.getDistanceIn(), pollen))
-                            : "(none yet - using spot RPM)");
+            telemetry.addData("Distance (in)", "%.1f%s   %s", targeting.getDistanceIn(),
+                    targeting.hasTarget() ? "" : " (last seen)",
+                    pollen ? "POLLEN: no map, using spot RPM"
+                            : DistanceRpm.hasMap(false)
+                            ? String.format("NECTAR map RPM %.0f", DistanceRpm.rpmFor(targeting.getDistanceIn(), false))
+                            : "NECTAR: no map yet - using spot RPM");
         }
         telemetry.addData("SHOT", "%s  %s%s", pollen ? "POLLEN" : "NECTAR", spotName(),
                 shooting ? (shotFeeding ? "   FIRING" : "   spinning up") : "");
+        telemetry.addData("Shooter PIDF", pollen
+                ? String.format("POLLEN  P %.4f  I %.4f  D %.4f  F %.2f", pollenGains.kP, pollenGains.kI,
+                        pollenGains.kD, pollenGains.kF)
+                : String.format("NECTAR  P %.4f  I %.4f  D %.4f  F 1.00", RobotConfig.SHOOTER_KP,
+                        RobotConfig.SHOOTER_KI, RobotConfig.SHOOTER_KD));
         telemetry.addData("Shooter RPM", "target %.0f   L %.0f / R %.0f   %s", shooter.getTargetRpm(),
                 shooter.getLeftRpm(), shooter.getRightRpm(), shooter.atSpeed() ? "AT SPEED" : "");
         telemetry.addData("Turn rate", "%.0f deg/s%s", turnRate, spinIntake ? "   SPIN INTAKE" : "");

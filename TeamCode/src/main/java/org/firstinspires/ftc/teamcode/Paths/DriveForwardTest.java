@@ -18,36 +18,20 @@ import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 
-@Autonomous
-public class compliPath extends LinearOpMode {
+@Autonomous(name = "Test: Drive Forward (Pedro)", group = "Test")
+public class DriveForwardTest extends LinearOpMode {
 
     private Follower follower;
 
     private final PoseFactory poseFactory = PoseFactory.degrees();
 
     private final Pose start = poseFactory.of(56, 8, 90);
-    private final Pose path1 = poseFactory.of(55.9831, 24.6091, 90);
-    private final Pose point2 = poseFactory.of(23.6609, 4.2489, 81.1184);
-    private final Pose point2Control1 = poseFactory.of(27.8145, 30.8289, 0);
-    private final Pose point3 = poseFactory.of(1.2347, 4.261, -0.0309);
-    private final Pose point4 = poseFactory.of(23.2758, 4.2646, -179.9908);
-    private final Pose point5 = poseFactory.of(1.7104, 4.5392, -0.7298);
-    private final Pose point6 = poseFactory.of(22.8524, 4.0341, 178.6313);
-    private final Pose point7 = poseFactory.of(1.0077, 3.5287, 1.3253);
-    private final Pose point8 = poseFactory.of(32.0464, 117.5113, -74.0499);
-    private final Pose point8Control1 = poseFactory.of(46.3156, 67.5848, 0);
+    private final Pose path1 = poseFactory.of(55.9233, 23.5475, 90);   // same heading as start = drive straight, no turn
 
     // Autonomous routine
     public Command autoRoutine() {
         return sequential(
-                follow(follower, path1()),
-                follow(follower, path2()),
-                follow(follower, path3()),
-                follow(follower, path4()),
-                follow(follower, path5()),
-                follow(follower, path6()),
-                follow(follower, path7()),
-                follow(follower, path8())
+                follow(follower, path1())
         );
     }
 
@@ -57,6 +41,21 @@ public class compliPath extends LinearOpMode {
         follower = Constants.create(hardwareMap);
         follower.setPose(start);
         follower.update();
+
+        // Before pressing start, push the robot by hand (start pose faces 90°):
+        //   push FORWARD -> y goes UP, x stays ~56
+        //   push LEFT    -> x goes DOWN, y stays ~8
+        // If pushing forward moves x instead of y, the Pinpoint pods are swapped for this front.
+        while (opModeInInit()) {
+            follower.update();
+            telemetry.addLine("Push FORWARD: y up, x stays ~56");
+            telemetry.addLine("Push LEFT: x down, y stays ~8");
+            telemetry.addData("x", follower.pose().x());
+            telemetry.addData("y", follower.pose().y());
+            telemetry.addData("heading (deg)", Math.toDegrees(follower.pose().heading()));
+            telemetry.update();
+        }
+        follower.setPose(start);
 
         waitForStart();
         schedule(autoRoutine());
@@ -80,33 +79,5 @@ public class compliPath extends LinearOpMode {
 
     public Path path1() {
         return Paths.line(start, path1).linear(start, path1);
-    }
-
-    public Path path2() {
-        return Paths.curve(path1, point2Control1, point2).reverseTangent();
-    }
-
-    public Path path3() {
-        return Paths.line(point2, point3).reverseTangent();
-    }
-
-    public Path path4() {
-        return Paths.line(point3, point4).reverseTangent();
-    }
-
-    public Path path5() {
-        return Paths.line(point4, point5).reverseTangent();
-    }
-
-    public Path path6() {
-        return Paths.line(point5, point6).reverseTangent();
-    }
-
-    public Path path7() {
-        return Paths.line(point6, point7).reverseTangent();
-    }
-
-    public Path path8() {
-        return Paths.curve(point7, point8Control1, point8).reverseTangent();
     }
 }

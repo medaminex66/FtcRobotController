@@ -173,6 +173,7 @@ public class ShooterSubsystem {
         }
 
         void reset() {
+            integral = 0; // otherwise the next spin-up starts with old I power and overshoots
             lastError = 0;
             lastPower = 0;
         }
