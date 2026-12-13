@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flower Path Editor</title>
+<style>
+  :root {
+    --bg: #17181b; --panel: #1f2125; --panel2: #26292e; --line: #34373d; --text: #e8e8ea;
+    --muted: #9a9ca3; --accent: #f5c542; --danger: #ef5b5b; --ok: #4fc38a; --field: #2a2c30; --grid: #3a3d43;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  header { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  header h1 { font-size: 16px; font-weight: 600; margin: 0 8px 0 0; }
+  button { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; font: inherit; cursor: pointer; }
+  button:hover { border-color: #555a62; }
+  button.primary { background: var(--accent); color: #1b1b1b; border-color: var(--accent); font-weight: 600; }
+  #status { color: var(--muted); font-size: 13px; }
+  main { display: grid; grid-template-columns: minmax(320px, 1fr) 340px; gap: 16px; padding: 16px; }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
+  #field { width: 100%; max-width: 760px; aspect-ratio: 1; display: block; margin: 0 auto; touch-action: none; user-select: none; }
+  .seglist { display: flex; flex-direction: column; gap: 4px; max-height: 300px; overflow: auto; }
+  .seg { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; cursor: pointer; border: 1px solid transparent; }
+  .seg:hover { background: var(--panel2); }
+  .seg.sel { background: var(--panel2); border-color: var(--line); }
+  .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+  .seg .name { flex: 1; }
+  .seg .warn { color: var(--danger); font-size: 12px; }
+  .seg .note { color: var(--muted); font-size: 12px; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 14px 0 8px; font-weight: 600; }
+  h2:first-child { margin-top: 0; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--muted); }
+  input[type=number], select { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 5px 7px; font: inherit; width: 100%; }
+  .row { display: flex; gap: 8px; align-items: center; margin-top: 8px; flex-wrap: wrap; }
+  .hint { color: var(--muted); font-size: 12px; margin-top: 8px; }
+  .warnbox { color: var(--danger); font-size: 12px; margin-top: 8px; }
+  .playbar { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+  .playbar input[type=range] { flex: 1; }
+  #tlabel { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 12px; min-width: 120px; text-align: right; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Flower Auto path editor</h1>
+  <button class="primary" id="save">Save</button>
+  <button id="reset">Reset to robot code</button>
+  <button id="undo">Undo</button>
+  <span id="status">Drag the dots. Squares are curve control points.</span>
+</header>
+<main>
+  <div class="card">
+    <svg id="field" viewBox="-6 -6 156 156"></svg>
+    <div class="playbar">
+      <button id="play">Play</button>
+      <input id="scrub" type="range" min="0" max="1000" value="0">
+      <span id="tlabel"></span>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Paths</h2>
+    <div class="seglist" id="seglist"></div>
+    <h2 id="edtitle">Edit</h2>
+    <div id="editor"></div>
+    <p class="hint">Field is 144 × 144 in, origin bottom-left (same as the Pedro visualizer). The robot is 18 × 18 in, so its center can't be closer than 9 in to a wall. The hive, flower, garden and base box are drawn from the screenshot and are approximate.</p>
+  </div>
+</main>
+<script>
+const WALL_GAP = 9, ROBOT = 18;
+const HIVE = { x0: 47, y0: 45, x1: 96, y1: 97 };
+const COLORS = ['#f5c542', '#4fc38a', '#ef5b5b', '#b08968', '#f59e42', '#5b8def', '#3fbfbf', '#c084fc', '#9ca3af'];
+
+const DEFAULT = {
+  start: { x: 60.7, y: 8, h: 90 },
+  segments: [
+    { name: 'Path 1', note: 'to the front of the flower', type: 'line', ctrl: null, end: { x: 22.72, y: 46.4, h: 90 }, turn: 'short', pauseAfter: 0.25 },
+    { name: 'Path 2', note: 'straight into the flower', type: 'line', ctrl: null, end: { x: 6, y: 46.4, h: 90 }, turn: 'constant', pressWall: true },
+    { name: 'Path 3', note: 'straight back out', type: 'line', ctrl: null, end: { x: 22.72, y: 46.4, h: 90 }, turn: 'constant' },
+    { name: 'Path 4', note: 'curve to shoot spot 1', type: 'curve', ctrl: { x: 28.98, y: 118.88 }, end: { x: 66.15, y: 133.43, h: -94 }, turn: 'numeric' },
+    { name: 'Path 5', note: 'curve down the left side', type: 'curve', ctrl: { x: 18.07, y: 116.86 }, end: { x: 19.22, y: 41.82, h: 180 }, turn: 'short' },
+    { name: 'Path 6', note: 'to the left wall', type: 'line', ctrl: null, end: { x: 9, y: 19.9, h: 190 }, turn: 'short' },
+    { name: 'Path 7', note: 'slow into the garden', type: 'line', ctrl: null, end: { x: 9, y: 6, h: 190 }, turn: 'short', speed: 0.5, pressWall: true },
+    { name: 'Path 8', note: 'curve to shoot spot 2', type: 'curve', ctrl: { x: 16.12, y: 99.36 }, end: { x: 70.87, y: 135, h: -98 }, turn: 'short' },
+    { name: 'Park', note: 'to the base box', type: 'curve', ctrl: { x: 53.4, y: 104 }, end: { x: 9, y: 111, h: 180 }, turn: 'short' },
+  ],
+};
+
+let route = clone(DEFAULT);
+let sel = 0;
+let history = [];
+let scrubT = 0, playing = false;
+
+function clone(o) { return JSON.parse(JSON.stringify(o)); }
+function r1(v) { return Math.round(v * 100) / 100; }
+function wrap(d) { d = ((d + 180) % 360 + 360) % 360 - 180; return d === -180 ? 180 : d; }
+
+function segStart(i) { return i === 0 ? route.start : route.segments[i - 1].end; }
+
+function pointAt(i, t) {
+  const s = route.segments[i], a = segStart(i), b = s.end;
+  if (s.type === 'curve' && s.ctrl) {
+    const c = s.ctrl, u = 1 - t;
+    return { x: u * u * a.x + 2 * u * t * c.x + t * t * b.x, y: u * u * a.y + 2 * u * t * c.y + t * t * b.y };
+  }
+  return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+}
+
+function headingAt(i, t) {
+  const s = route.segments[i], hs = segStart(i).h, he = s.end.h;
+  if (s.turn === 'constant') return he;
+  if (s.turn === 'numeric') return hs + (he - hs) * t;
+  return hs + wrap(he - hs) * t;
+}
+
+function segLength(i) {
+  let len = 0, p = pointAt(i, 0);
+  for (let k = 1; k <= 40; k++) { const q = pointAt(i, k / 40); len += Math.hypot(q.x - p.x, q.y - p.y); p = q; }
+  return len;
+}
+
+function corners(p, hDeg) {
+  const h = hDeg * Math.PI / 180, c = Math.cos(h), s = Math.sin(h), r = ROBOT / 2;
+  return [[r, r], [r, -r], [-r, -r], [-r, r]].map(([dx, dy]) => ({ x: p.x + dx * c - dy * s, y: p.y + dx * s + dy * c }));
+}
+
+function inHive(q) { return q.x > HIVE.x0 && q.x < HIVE.x1 && q.y > HIVE.y0 && q.y < HIVE.y1; }
+
+function checkSeg(i) {
+  const s = route.segments[i];
+  let wall = 0, hive = false;
+  const startsOnWall = i === 0 || route.segments[i - 1].pressWall;
+  for (let k = 0; k <= 60; k++) {
+    const t = k / 60;
+    if (startsOnWall && t < 0.15) continue;
+    const p = pointAt(i, t), cs = corners(p, headingAt(i, t));
+    const pts = cs.concat(cs.map((q, j) => { const n = cs[(j + 1) % 4]; return { x: (q.x + n.x) / 2, y: (q.y + n.y) / 2 }; }));
+    for (const q of pts) {
+      wall = Math.max(wall, -q.x, -q.y, q.x - 144, q.y - 144);
+      if (inHive(q)) hive = true;
+    }
+  }
+  const out = [];
+  if (wall > 0.5 && !s.pressWall) out.push('goes ' + wall.toFixed(1) + '" into a wall');
+  if (hive) out.push('touches the hive (approx.)');
+  return out;
+}
+
+const svg = document.getElementById('field');
+const NS = 'http://www.w3.org/2000/svg';
+function el(tag, attrs, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  (parent || svg).appendChild(e);
+  return e;
+}
+const Y = y => 144 - y;
+
+function draw() {
+  svg.innerHTML = '';
+  el('rect', { x: 0, y: 0, width: 144, height: 144, fill: 'var(--field)', stroke: '#666', 'stroke-width': 0.6, rx: 1 });
+  for (let k = 24; k < 144; k += 24) {
+    el('line', { x1: k, y1: 0, x2: k, y2: 144, stroke: 'var(--grid)', 'stroke-width': 0.3 });
+    el('line', { x1: 0, y1: k, x2: 144, y2: k, stroke: 'var(--grid)', 'stroke-width': 0.3 });
+  }
+  el('rect', { x: HIVE.x0, y: Y(HIVE.y1), width: HIVE.x1 - HIVE.x0, height: HIVE.y1 - HIVE.y0, fill: '#4a4d55', stroke: '#777', 'stroke-width': 0.4, rx: 1 });
+  el('text', { x: (HIVE.x0 + HIVE.x1) / 2, y: Y((HIVE.y0 + HIVE.y1) / 2), fill: '#c9cbd1', 'font-size': 4, 'text-anchor': 'middle', 'dominant-baseline': 'central' }).textContent = 'Hive (approx.)';
+  el('rect', { x: 0, y: Y(54), width: 2.5, height: 16, fill: '#e879a6' });
+  el('text', { x: 4, y: Y(57), fill: '#e879a6', 'font-size': 3.2 }).textContent = 'Flower';
+  el('rect', { x: 0, y: Y(3), width: 24, height: 3, fill: '#f59e42' });
+  el('text', { x: 26, y: Y(1.5), fill: '#f59e42', 'font-size': 3.2, 'dominant-baseline': 'central' }).textContent = 'Garden';
+  el('rect', { x: 0.4, y: Y(120), width: 10, height: 23, fill: 'none', stroke: '#ef5b5b', 'stroke-width': 0.6, 'stroke-dasharray': '1.5 1' });
+  el('text', { x: 12, y: Y(122), fill: '#ef5b5b', 'font-size': 3.2 }).textContent = 'Base box';
+  el('rect', { x: WALL_GAP, y: WALL_GAP, width: 144 - 2 * WALL_GAP, height: 144 - 2 * WALL_GAP, fill: 'none', stroke: '#888', 'stroke-width': 0.25, 'stroke-dasharray': '1 1.5' });
+
+  route.segments.forEach((s, i) => {
+    const a = segStart(i), color = COLORS[i % COLORS.length], selected = i === sel;
+    let d;
+    if (s.type === 'curve' && s.ctrl) d = `M${a.x} ${Y(a.y)} Q${s.ctrl.x} ${Y(s.ctrl.y)} ${s.end.x} ${Y(s.end.y)}`;
+    else d = `M${a.x} ${Y(a.y)} L${s.end.x} ${Y(s.end.y)}`;
+    el('path', { d, fill: 'none', stroke: color, 'stroke-width': selected ? 1.4 : 0.8, opacity: selected ? 1 : 0.75, 'stroke-dasharray': s.speed ? '2 1.2' : 'none', style: 'cursor:pointer' })
+      .addEventListener('pointerdown', () => { sel = i; render(); });
+    if (selected) {
+      const ghost = corners(s.end, s.end.h);
+      el('polygon', { points: ghost.map(q => `${q.x},${Y(q.y)}`).join(' '), fill: color, 'fill-opacity': 0.12, stroke: color, 'stroke-width': 0.4 });
+      if (s.type === 'curve' && s.ctrl) {
+        el('line', { x1: a.x, y1: Y(a.y), x2: s.ctrl.x, y2: Y(s.ctrl.y), stroke: color, 'stroke-width': 0.3, 'stroke-dasharray': '1 1' });
+        el('line', { x1: s.end.x, y1: Y(s.end.y), x2: s.ctrl.x, y2: Y(s.ctrl.y), stroke: color, 'stroke-width': 0.3, 'stroke-dasharray': '1 1' });
+      }
+    }
+  });
+
+  route.segments.forEach((s, i) => {
+    const color = COLORS[i % COLORS.length];
+    if (i === sel && s.type === 'curve' && s.ctrl) handle(s.ctrl, color, 'square', i, 'ctrl');
+    handle(s.end, color, 'circle', i, 'end');
+  });
+  handle(route.start, '#ffffff', 'circle', -1, 'start');
+
+  const pos = routeAt(scrubT);
+  const cs = corners(pos.p, pos.h);
+  el('polygon', { points: cs.map(q => `${q.x},${Y(q.y)}`).join(' '), fill: '#ffffff', 'fill-opacity': 0.15, stroke: '#fff', 'stroke-width': 0.6, 'pointer-events': 'none' });
+  const hr = pos.h * Math.PI / 180;
+  el('line', { x1: pos.p.x, y1: Y(pos.p.y), x2: pos.p.x + 9 * Math.cos(hr), y2: Y(pos.p.y + 9 * Math.sin(hr)), stroke: '#fff', 'stroke-width': 0.8, 'pointer-events': 'none' });
+}
+
+function handle(pt, color, shape, i, kind) {
+  let e;
+  if (shape === 'square') e = el('rect', { x: pt.x - 1.6, y: Y(pt.y) - 1.6, width: 3.2, height: 3.2, fill: color, stroke: '#111', 'stroke-width': 0.4 });
+  else e = el('circle', { cx: pt.x, cy: Y(pt.y), r: kind === 'start' ? 2 : 1.8, fill: color, stroke: '#111', 'stroke-width': 0.4 });
+  e.style.cursor = 'grab';
+  e.addEventListener('pointerdown', ev => startDrag(ev, i, kind));
+}
+
+let drag = null;
+function toField(ev) {
+  const p = svg.createSVGPoint(); p.x = ev.clientX; p.y = ev.clientY;
+  const q = p.matrixTransform(svg.getScreenCTM().inverse());
+  return { x: Math.max(0, Math.min(144, q.x)), y: Math.max(0, Math.min(144, 144 - q.y)) };
+}
+function startDrag(ev, i, kind) {
+  ev.stopPropagation();
+  pushHistory();
+  if (i >= 0) sel = i;
+  drag = { i, kind };
+  svg.setPointerCapture(ev.pointerId);
+  render();
+}
+svg.addEventListener('pointermove', ev => {
+  if (!drag) return;
+  const f = toField(ev);
+  const t = drag.kind === 'start' ? route.start : drag.kind === 'ctrl' ? route.segments[drag.i].ctrl : route.segments[drag.i].end;
+  t.x = r1(f.x); t.y = r1(f.y);
+  render(false);
+});
+svg.addEventListener('pointerup', () => { if (drag) { drag = null; markDirty(); render(); } });
+
+function pushHistory() { history.push(clone(route)); if (history.length > 100) history.shift(); }
+
+function renderList() {
+  const list = document.getElementById('seglist');
+  list.innerHTML = '';
+  const startRow = document.createElement('div');
+  startRow.className = 'seg' + (sel === -1 ? ' sel' : '');
+  startRow.innerHTML = `<span class="dot" style="background:#fff"></span><span class="name">Start</span><span class="note">preload shot</span>`;
+  startRow.onclick = () => { sel = -1; render(); };
+  list.appendChild(startRow);
+  route.segments.forEach((s, i) => {
+    const w = checkSeg(i);
+    const row = document.createElement('div');
+    row.className = 'seg' + (i === sel ? ' sel' : '');
+    row.innerHTML = `<span class="dot" style="background:${COLORS[i % COLORS.length]}"></span><span class="name">${s.name}</span>` +
+      (w.length ? `<span class="warn">!</span>` : `<span class="note">${s.note}</span>`);
+    row.onclick = () => { sel = i; render(); };
+    list.appendChild(row);
+  });
+}
+
+function numInput(label, value, onChange) {
+  const l = document.createElement('label');
+  l.textContent = label;
+  const inp = document.createElement('input');
+  inp.type = 'number'; inp.step = '0.1'; inp.value = value;
+  inp.onchange = () => { const v = parseFloat(inp.value); if (!isNaN(v)) { pushHistory(); onChange(v); markDirty(); render(); } };
+  l.appendChild(inp);
+  return l;
+}
+
+function renderEditor() {
+  const ed = document.getElementById('editor');
+  ed.innerHTML = '';
+  if (sel === -1) {
+    document.getElementById('edtitle').textContent = 'Start (robot placed here)';
+    const g = document.createElement('div'); g.className = 'grid2';
+    g.append(numInput('x', route.start.x, v => route.start.x = v), numInput('y', route.start.y, v => route.start.y = v), numInput('heading °', route.start.h, v => route.start.h = v));
+    ed.appendChild(g);
+    return;
+  }
+  const s = route.segments[sel];
+  document.getElementById('edtitle').textContent = `${s.name}: ${s.note}`;
+  const g = document.createElement('div'); g.className = 'grid2';
+  g.append(numInput('end x', s.end.x, v => s.end.x = v), numInput('end y', s.end.y, v => s.end.y = v), numInput('end heading °', s.end.h, v => s.end.h = v));
+  ed.appendChild(g);
+  if (s.type === 'curve' && s.ctrl) {
+    const g2 = document.createElement('div'); g2.className = 'grid2'; g2.style.marginTop = '8px';
+    g2.append(numInput('control x', s.ctrl.x, v => s.ctrl.x = v), numInput('control y', s.ctrl.y, v => s.ctrl.y = v), document.createElement('span'));
+    ed.appendChild(g2);
+  }
+  const row = document.createElement('div'); row.className = 'row';
+  const typeSel = document.createElement('select');
+  typeSel.innerHTML = '<option value="line">Straight line</option><option value="curve">Curve (1 control point)</option>';
+  typeSel.value = s.type;
+  typeSel.onchange = () => {
+    pushHistory();
+    s.type = typeSel.value;
+    if (s.type === 'curve' && !s.ctrl) { const a = segStart(sel); s.ctrl = { x: r1((a.x + s.end.x) / 2), y: r1((a.y + s.end.y) / 2) }; }
+    if (s.type === 'line') s.ctrl = null;
+    markDirty(); render();
+  };
+  const turnSel = document.createElement('select');
+  turnSel.innerHTML = '<option value="short">Turn the short way</option><option value="numeric">Turn by the numbers (can go the long way)</option><option value="constant">Hold the end heading</option>';
+  turnSel.value = s.turn;
+  turnSel.onchange = () => { pushHistory(); s.turn = turnSel.value; markDirty(); render(); };
+  row.append(typeSel, turnSel);
+  ed.appendChild(row);
+  const extra = [];
+  if (s.pauseAfter) extra.push(`stops ${s.pauseAfter} s at the end`);
+  if (s.speed) extra.push(`drives at ${Math.round(s.speed * 100)}% speed`);
+  if (s.pressWall) extra.push('presses into the wall on purpose (the robot stops when it touches)');
+  if (extra.length) { const p = document.createElement('p'); p.className = 'hint'; p.textContent = extra.join(' · '); ed.appendChild(p); }
+  const w = checkSeg(sel);
+  if (w.length) { const p = document.createElement('p'); p.className = 'warnbox'; p.textContent = 'Robot ' + w.join(', and '); ed.appendChild(p); }
+}
+
+const durations = () => route.segments.map((s, i) => Math.max(0.3, segLength(i) / (40 * (s.speed || 1))) + (s.pauseAfter || 0));
+function routeAt(T) {
+  const ds = durations(), total = ds.reduce((a, b) => a + b, 0);
+  let t = T * total;
+  for (let i = 0; i < ds.length; i++) {
+    const move = ds[i] - (route.segments[i].pauseAfter || 0);
+    if (t <= ds[i] || i === ds.length - 1) {
+      const f = Math.min(1, Math.max(0, t / move));
+      return { p: pointAt(i, f), h: headingAt(i, f), i, total };
+    }
+    t -= ds[i];
+  }
+}
+
+function render(full = true) {
+  draw();
+  if (full) { renderList(); renderEditor(); }
+  const pos = routeAt(scrubT);
+  document.getElementById('tlabel').textContent = `${route.segments[pos.i].name} · ~${(scrubT * pos.total).toFixed(1)} s driving`;
+}
+
+let dirty = false;
+function markDirty() { dirty = true; setStatus('Not saved yet.'); }
+function setStatus(t) { document.getElementById('status').textContent = t; }
+
+document.getElementById('scrub').oninput = e => { scrubT = e.target.value / 1000; render(false); };
+document.getElementById('play').onclick = () => {
+  playing = !playing;
+  document.getElementById('play').textContent = playing ? 'Pause' : 'Play';
+  if (playing) { if (scrubT >= 1) scrubT = 0; let last = performance.now(); const tick = now => {
+    if (!playing) return;
+    const total = routeAt(0).total; scrubT = Math.min(1, scrubT + (now - last) / 1000 / total); last = now;
+    document.getElementById('scrub').value = scrubT * 1000; render(false);
+    if (scrubT >= 1) { playing = false; document.getElementById('play').textContent = 'Play'; return; }
+    requestAnimationFrame(tick); }; requestAnimationFrame(tick); }
+};
+document.getElementById('undo').onclick = () => { if (history.length) { route = history.pop(); markDirty(); render(); } };
+document.getElementById('reset').onclick = () => { pushHistory(); route = clone(DEFAULT); markDirty(); render(); };
+document.getElementById('save').onclick = async () => {
+  try {
+    const res = await fetch('save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(route, null, 2) });
+    if (!res.ok) throw new Error(res.status);
+    dirty = false;
+    setStatus('Saved to tools/path-editor/flower-path.json. Tell Claude "apply my path".');
+  } catch (e) {
+    setStatus('Could not save (is the editor server running?). ' + e.message);
+  }
+};
+window.addEventListener('keydown', e => { if ((e.metaKey || e.ctrlKey) && e.key === 'z') { e.preventDefault(); document.getElementById('undo').click(); } });
+
+(async () => {
+  try {
+    const res = await fetch('flower-path.json', { cache: 'no-store' });
+    if (res.ok) { route = await res.json(); setStatus('Loaded your last saved path.'); }
+  } catch (e) {}
+  render();
+})();
+</script>
+</body>
+</html>

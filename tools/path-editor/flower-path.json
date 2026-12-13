@@ -1,0 +1,133 @@
+{
+  "start": {
+    "x": 60.7,
+    "y": 8,
+    "h": 90
+  },
+  "segments": [
+    {
+      "name": "Path 1",
+      "note": "to the front of the flower",
+      "type": "line",
+      "ctrl": null,
+      "end": {
+        "x": 22.72,
+        "y": 46.4,
+        "h": 90
+      },
+      "turn": "short",
+      "pauseAfter": 0.25
+    },
+    {
+      "name": "Path 2",
+      "note": "straight into the flower",
+      "type": "line",
+      "ctrl": null,
+      "end": {
+        "x": 6,
+        "y": 46.4,
+        "h": 90
+      },
+      "turn": "constant",
+      "pressWall": true
+    },
+    {
+      "name": "Path 3",
+      "note": "straight back out",
+      "type": "line",
+      "ctrl": null,
+      "end": {
+        "x": 22.72,
+        "y": 46.4,
+        "h": 90
+      },
+      "turn": "constant"
+    },
+    {
+      "name": "Path 4",
+      "note": "curve to shoot spot 1",
+      "type": "curve",
+      "ctrl": {
+        "x": 28.98,
+        "y": 118.88
+      },
+      "end": {
+        "x": 66.15,
+        "y": 133.43,
+        "h": -94
+      },
+      "turn": "numeric"
+    },
+    {
+      "name": "Path 5",
+      "note": "curve down the left side",
+      "type": "curve",
+      "ctrl": {
+        "x": 18.07,
+        "y": 116.86
+      },
+      "end": {
+        "x": 19.22,
+        "y": 41.82,
+        "h": 180
+      },
+      "turn": "short"
+    },
+    {
+      "name": "Path 6",
+      "note": "to the left wall",
+      "type": "line",
+      "ctrl": null,
+      "end": {
+        "x": 9,
+        "y": 19.9,
+        "h": 190
+      },
+      "turn": "short"
+    },
+    {
+      "name": "Path 7",
+      "note": "slow into the garden",
+      "type": "line",
+      "ctrl": null,
+      "end": {
+        "x": 9,
+        "y": 6,
+        "h": 190
+      },
+      "turn": "short",
+      "speed": 0.5,
+      "pressWall": true
+    },
+    {
+      "name": "Path 8",
+      "note": "curve to shoot spot 2",
+      "type": "curve",
+      "ctrl": {
+        "x": 16.12,
+        "y": 99.36
+      },
+      "end": {
+        "x": 70.87,
+        "y": 135,
+        "h": -98
+      },
+      "turn": "short"
+    },
+    {
+      "name": "Park",
+      "note": "to the base box",
+      "type": "curve",
+      "ctrl": {
+        "x": 53.4,
+        "y": 104
+      },
+      "end": {
+        "x": 9,
+        "y": 111,
+        "h": 180
+      },
+      "turn": "short"
+    }
+  ]
+}

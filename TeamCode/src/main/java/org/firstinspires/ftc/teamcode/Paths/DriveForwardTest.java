@@ -26,9 +26,8 @@ public class DriveForwardTest extends LinearOpMode {
     private final PoseFactory poseFactory = PoseFactory.degrees();
 
     private final Pose start = poseFactory.of(56, 8, 90);
-    private final Pose path1 = poseFactory.of(55.9233, 23.5475, 90);   // same heading as start = drive straight, no turn
+    private final Pose path1 = poseFactory.of(55.9233, 23.5475, 90);
 
-    // Autonomous routine
     public Command autoRoutine() {
         return sequential(
                 follow(follower, path1())
@@ -42,10 +41,6 @@ public class DriveForwardTest extends LinearOpMode {
         follower.setPose(start);
         follower.update();
 
-        // Before pressing start, push the robot by hand (start pose faces 90°):
-        //   push FORWARD -> y goes UP, x stays ~56
-        //   push LEFT    -> x goes DOWN, y stays ~8
-        // If pushing forward moves x instead of y, the Pinpoint pods are swapped for this front.
         while (opModeInInit()) {
             follower.update();
             telemetry.addLine("Push FORWARD: y up, x stays ~56");

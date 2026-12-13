@@ -24,26 +24,25 @@ import org.firstinspires.ftc.teamcode.util.DriverMenu;
 
 import java.util.function.BooleanSupplier;
 
-@Disabled  // old: made before the robot's front was turned 90°
+@Disabled
 @Autonomous(name = "Old: AutoPath (shoot + corner)", group = "Old")
 public class OldAutoPath extends LinearOpMode {
 
     private static final double PATH1_TIMEOUT_S = 2.0;
     private static final double PATH2_TIMEOUT_S = 3.0;
     private static final double PATH3_TIMEOUT_S = 3.0;
-    private static final double AIM_SETTLE_S = 0.25;   // must stay aimed this long
-    private static final double AIM_STILL_DEG_PER_S = 15; // "not rotating" = slower than this
+    private static final double AIM_SETTLE_S = 0.25;
+    private static final double AIM_STILL_DEG_PER_S = 15;
 
-    // ---- Defaults for the INIT settings menu (change them on the Driver Hub) ----
     private VisionSubsystem.Alliance alliance = VisionSubsystem.Alliance.RED;
-    private boolean pollen = false;     // false = NECTAR
-    private int spot = 1;               // 0 close, 1 middle, 2 far
+    private boolean pollen = false;
+    private int spot = 1;
     private double rpmTrim = 0;
-    private boolean useDistanceRpm = false; // true = RPM from the Limelight distance curve
-    private double aimTimeS = 0.5;      // give up aiming and shoot anyway after this
+    private boolean useDistanceRpm = false;
+    private double aimTimeS = 0.5;
     private double spinUpS = 2.0;
     private double feedS = 6.0;
-    private double intakeS = 5.0;       // intake time during path 2 (minimum)
+    private double intakeS = 5.0;
 
     private Follower follower;
     private ShooterSubsystem shooter;
@@ -56,11 +55,7 @@ public class OldAutoPath extends LinearOpMode {
     private final PoseFactory poseFactory = PoseFactory.degrees();
     private final Pose start = poseFactory.of(56, 8, 90);
     private final Pose path1 = poseFactory.of(55.9831, 24.6091, 90);
-    // Pedro poses are the robot's CENTER, so the center can't get closer to a wall than
-    // half the robot's size. 9" = half of an 18" robot; lower it if your robot is smaller.
-    // (The visualizer points were at y ~4 and x ~1, i.e. inside the walls.)
     private static final double WALL_GAP = 9.0;
-    // Heading 0 = already square to the wall when path 2 ends, so path 3 needs no turn.
     private final Pose point2 = poseFactory.of(23.6609, WALL_GAP, 0);
     private final Pose point2Control1 = poseFactory.of(27.8145, 30.8289, 0);
     private final Pose point3 = poseFactory.of(WALL_GAP, WALL_GAP, -0.0309);
@@ -103,27 +98,22 @@ public class OldAutoPath extends LinearOpMode {
         }
         if (isStopRequested()) return;
 
-        // Re-zero on START, in case the robot was moved or bumped while sitting in INIT.
         follower.setPose(start);
         vision.setAlliance(alliance);
         shooter.setTargetRpm(shotRpm());
 
-        // ---- 1. Path 1, then shoot ----
         step = "path 1";
         drive(path1(), PATH1_TIMEOUT_S);
         aimAtTag();
         shoot(false);
 
-        // ---- 2. Path 2 with the intake running ----
-        //    Intake runs for at least intakeS, and keeps going until path 2 is finished.
         step = "path 2 + intake";
-        intake.reverse(); // in() spins the wrong way for this auto
+        intake.reverse();
         ElapsedTime intakeTimer = new ElapsedTime();
         drive(path2(), PATH2_TIMEOUT_S);
         runUntil(() -> intakeTimer.seconds() >= intakeS, intakeS);
         intake.stop();
 
-        // ---- 3. Path 3, then shoot with indexer + intake ----
         step = "path 3";
         drive(path3(), PATH3_TIMEOUT_S);
         aimAtTag();
@@ -178,22 +168,14 @@ public class OldAutoPath extends LinearOpMode {
         return base + rpmTrim;
     }
 
-    /**
-     * Follows a path and waits until Pedro says it's finished. Pedro then holds the
-     * path's END pose by itself, so we don't touch it.
-     * (atParametricEnd() fires while the robot is still moving; holding the pose it had
-     * at that moment made it overshoot and then lurch back.)
-     */
     private void drive(Path path, double timeoutS) {
         follower.follow(path);
         runUntil(() -> !follower.following(), timeoutS);
         if (follower.following()) {
-            // Timed out (blocked or pushing on a wall): stop pushing, hold where we are.
             follower.hold(follower.pose());
         }
     }
 
-    /** Spin up the shooter, then feed. withIntake = also run the intake while feeding. */
     private void shoot(boolean withIntake) {
         step = "spinning up";
         double rpm = shotRpm();
@@ -206,7 +188,7 @@ public class OldAutoPath extends LinearOpMode {
 
         step = withIntake ? "shooting (indexer + intake)" : "shooting";
         indexer.feed();
-        if (withIntake) intake.reverse(); // same direction as path 2 intaking
+        if (withIntake) intake.reverse();
         runFor(feedS);
 
         indexer.stop();
@@ -214,28 +196,21 @@ public class OldAutoPath extends LinearOpMode {
         shooter.stop();
     }
 
-    /**
-     * Turns in place until the tag is centered, holding x/y with Pedro.
-     *
-     * The Limelight angle lags behind the robot, so we only pick a new target heading
-     * while the robot is (almost) not rotating. Re-aiming every loop while it's still
-     * swinging made it overshoot and wobble back and forth.
-     */
     private void aimAtTag() {
         step = "aiming";
         aimStatus = "...";
         ElapsedTime timer = new ElapsedTime();
         ElapsedTime aimedTimer = new ElapsedTime();
         boolean wasAimed = false;
-        Pose base = follower.pose();          // keep x/y from where aiming started
-        double targetHeading = Double.NaN;    // NaN = no target picked yet
+        Pose base = follower.pose();
+        double targetHeading = Double.NaN;
 
         while (opModeIsActive() && timer.seconds() < aimTimeS) {
             updateAll();
             boolean still = Math.abs(follower.velocity().omega) < Math.toRadians(AIM_STILL_DEG_PER_S);
             if (!targeting.hasTarget() || !still) {
                 wasAimed = false;
-                continue; // keep holding the last target while turning / tag hidden
+                continue;
             }
 
             if (targeting.isAimed()) {
@@ -247,13 +222,11 @@ public class OldAutoPath extends LinearOpMode {
                 }
             } else {
                 wasAimed = false;
-                // Tag to the right (positive error) -> turn clockwise -> heading goes down.
                 targetHeading = follower.pose().heading() - Math.toRadians(targeting.getAimErrorDeg());
                 follower.hold(base.withHeading(targetHeading));
             }
         }
         if (!aimStatus.equals("YES")) aimStatus = "NO (timed out, shooting anyway)";
-        // Keep turning to the last target while the shooter spins up (if we have one).
         follower.hold(Double.isNaN(targetHeading) ? follower.pose() : base.withHeading(targetHeading));
     }
 
@@ -290,12 +263,6 @@ public class OldAutoPath extends LinearOpMode {
         return Paths.line(start, path1).linear(start, path1);
     }
 
-    /**
-     * Turns smoothly from 90° to 0° during the whole curve, while the robot is still far
-     * from the wall. (reverseTangent made it snap ~100° at the start of this path, then
-     * snap another ~80° at the start of path 3 right next to the wall, where a turning
-     * robot's corners stick out past its sides and scrape the wall.)
-     */
     public Path path2() {
         return Paths.curve(path1, point2Control1, point2).linear(path1, point2);
     }

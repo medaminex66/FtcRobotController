@@ -150,7 +150,6 @@ public class VisionSubsystem {
         return rollDeg;
     }
 
-    /** What the Limelight sees before the alliance/cell filter. */
     public String getRawStatus() {
         return rawStatus;
     }

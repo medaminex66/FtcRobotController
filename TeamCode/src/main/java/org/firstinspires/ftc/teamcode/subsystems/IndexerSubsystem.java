@@ -12,15 +12,14 @@ public class IndexerSubsystem {
     private boolean feeding = false;
     private double speedPercent = 100;
     private double targetTps = 0;
-    private boolean velocityMode = false; // remembered here so we don't ask the hub every loop
+    private boolean velocityMode = false;
 
-    // Jam guard (see RobotConfig.INDEXER_JAM_*)
-    private final ElapsedTime runTimer = new ElapsedTime();   // since this run (direction) started
-    private final ElapsedTime stillTimer = new ElapsedTime(); // since the encoder last showed movement
-    private double runDirection = 0;                          // 0 = not running
-    private boolean unjamming = false;                        // backing up after a jam
+    private final ElapsedTime runTimer = new ElapsedTime();
+    private final ElapsedTime stillTimer = new ElapsedTime();
+    private double runDirection = 0;
+    private boolean unjamming = false;
     private final ElapsedTime unjamTimer = new ElapsedTime();
-    private boolean jamEvent = false;                         // one-shot for the OpMode (rumble)
+    private boolean jamEvent = false;
     private int jamCount = 0;
 
     public IndexerSubsystem(HardwareMap hardwareMap) {
@@ -46,7 +45,7 @@ public class IndexerSubsystem {
 
     public void feed() {
         run(RobotConfig.INDEX_POWER);
-        feeding = true; // stays true while un-jamming, so autos keep calling feed()
+        feeding = true;
     }
 
     public void negfeed() {
@@ -55,7 +54,7 @@ public class IndexerSubsystem {
     }
 
     private void run(double direction) {
-        if (direction != runDirection) { // new run: give it time to spin up
+        if (direction != runDirection) {
             runDirection = direction;
             runTimer.reset();
             stillTimer.reset();
@@ -63,7 +62,6 @@ public class IndexerSubsystem {
         }
         double fraction = direction * speedPercent / 100.0;
 
-        // Anti-jam: back up for a moment, then try forward again (with a fresh spin-up grace)
         if (unjamming) {
             if (unjamTimer.seconds() < RobotConfig.INDEXER_UNJAM_BACK_S) {
                 runRawPower(-Math.signum(direction) * RobotConfig.INDEXER_UNJAM_POWER);
@@ -82,7 +80,7 @@ public class IndexerSubsystem {
             return;
         }
         if (RobotConfig.INDEXER_USE_VELOCITY) {
-            useVelocityMode(); // stop() leaves it in plain power mode
+            useVelocityMode();
             targetTps = fraction * RobotConfig.INDEXER_SPEED_FRACTION * RobotConfig.INDEXER_MAX_TPS;
             motor.setVelocity(targetTps);
         } else {
@@ -91,7 +89,6 @@ public class IndexerSubsystem {
         }
     }
 
-    /** True once the encoder has shown (almost) no movement for INDEXER_JAM_TIME_S after the spin-up grace. */
     private boolean checkJam() {
         if (runTimer.seconds() < RobotConfig.INDEXER_JAM_GRACE_S
                 || Math.abs(motor.getVelocity()) > RobotConfig.INDEXER_JAM_MIN_TPS) {
@@ -101,17 +98,14 @@ public class IndexerSubsystem {
         return stillTimer.seconds() > RobotConfig.INDEXER_JAM_TIME_S;
     }
 
-    /** True while it's backing up to clear a jam. */
     public boolean isJammed() {
         return unjamming;
     }
 
-    /** How many jams it has backed out of since the OpMode started. */
     public int getJamCount() {
         return jamCount;
     }
 
-    /** True exactly once per jam (use it to rumble the controllers). */
     public boolean consumeJamEvent() {
         boolean e = jamEvent;
         jamEvent = false;
@@ -151,11 +145,6 @@ public class IndexerSubsystem {
         return targetTps;
     }
 
-    /**
-     * Really off. (It used to stay in velocity mode with a target of 0, so the hub's PID kept
-     * pushing against any ball resting on the corkscrew, drawing current the whole time it was
-     * "stopped". BRAKE still holds it in place, for free.)
-     */
     public void stop() {
         runRawPower(0);
         targetTps = 0;

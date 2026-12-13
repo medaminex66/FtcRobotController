@@ -20,11 +20,6 @@ public class ShooterSubsystem {
     private final MotorLoop leftLoop = new MotorLoop();
     private final MotorLoop rightLoop = new MotorLoop();
 
-    /**
-     * PIDF values for ONE OpMode (e.g. an auto's INIT menu). They only live in this
-     * ShooterSubsystem object, so changing them never touches RobotConfig / TeleOp.
-     * kF scales the tuned kV of each side (1.0 = RobotConfig's kV).
-     */
     public static class Gains {
         public double kP = RobotConfig.SHOOTER_KP;
         public double kI = RobotConfig.SHOOTER_KI;
@@ -32,7 +27,7 @@ public class ShooterSubsystem {
         public double kF = 1.0;
     }
 
-    private Gains gains = null; // null = use RobotConfig (live, so the tuning OpModes still work)
+    private Gains gains = null;
 
     public void setGains(Gains gains) {
         this.gains = gains;
@@ -173,7 +168,7 @@ public class ShooterSubsystem {
         }
 
         void reset() {
-            integral = 0; // otherwise the next spin-up starts with old I power and overshoots
+            integral = 0;
             lastError = 0;
             lastPower = 0;
         }

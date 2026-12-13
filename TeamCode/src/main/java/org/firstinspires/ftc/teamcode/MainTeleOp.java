@@ -8,10 +8,14 @@ import com.qualcomm.robotcore.util.Range;
 
 import org.firstinspires.ftc.teamcode.subsystems.DistanceRpm;
 import org.firstinspires.ftc.teamcode.subsystems.DriveSubsystem;
+import org.firstinspires.ftc.teamcode.subsystems.IndexerColorSubsystem;
 import org.firstinspires.ftc.teamcode.subsystems.IndexerSubsystem;
 import org.firstinspires.ftc.teamcode.subsystems.IntakeSubsystem;
+import org.firstinspires.ftc.teamcode.subsystems.RampSubsystem;
+import org.firstinspires.ftc.teamcode.subsystems.RevServoSubsystem;
 import org.firstinspires.ftc.teamcode.subsystems.RobotConfig;
 import org.firstinspires.ftc.teamcode.subsystems.ShooterSubsystem;
+import org.firstinspires.ftc.teamcode.subsystems.ShooterTune;
 import org.firstinspires.ftc.teamcode.subsystems.TargetingSubsystem;
 import org.firstinspires.ftc.teamcode.subsystems.VisionSubsystem;
 import org.firstinspires.ftc.teamcode.util.AimLock;
@@ -48,12 +52,28 @@ public class MainTeleOp extends OpMode {
     private boolean shotFeeding = false;
     private final ElapsedTime spinTimer = new ElapsedTime();
     private boolean pollen = false;
-    private final ShooterSubsystem.Gains pollenGains = new ShooterSubsystem.Gains();
+    private IndexerColorSubsystem color;
+    private IndexerColorSubsystem upColor;
+    private RampSubsystem ramp;
+    private RevServoSubsystem revServo;
+    private final ElapsedTime colorTimer = new ElapsedTime();
+    private final ElapsedTime revOpenTimer = new ElapsedTime();
+    private boolean revAutoOpen = false;
+    private final ElapsedTime servoMoveTimer = new ElapsedTime();
+    private boolean nectarHold = false;
+    private final ElapsedTime holdSpinTimer = new ElapsedTime();
+    private boolean colorForcesNectar = false;
+    private int colorPieces = 0;
+    private boolean shotArmed = false;
+    private boolean shotRecovering = false;
+    private double shotPeakRpm = 0, shotLowRpm = 0;
+    private double lastShotDip = 0;
+    private double biggestColorDrop = 0;
+    private ShooterTune nectarTune, pollenTune;
     private double nectarIndexerPct = RobotConfig.NECTAR_INDEXER_PERCENT;
     private double pollenIndexerPct = RobotConfig.POLLEN_INDEXER_PERCENT;
-    private int spot = 0;
-    private double manualRpm = RobotConfig.SHOOTER_TARGET_RPM;
-    private double rpmTrim = 0;
+    private double nectarTrim = 0;
+    private double pollenTrim = 0;
     private final ElapsedTime loopTimer = new ElapsedTime();
 
     @Override
@@ -63,33 +83,36 @@ public class MainTeleOp extends OpMode {
         }
 
         drive = new DriveSubsystem(hardwareMap);
-        drive.setFieldCentric(false); // robot-centric by default
-        drive.setHeadingHold(true); // rotational PID on by default
+        drive.setFieldCentric(false);
+        drive.setHeadingHold(true);
         intake = new IntakeSubsystem(hardwareMap);
         indexer = new IndexerSubsystem(hardwareMap);
-        // Starting speeds (both start at 100%): indexer per piece (set every loop), intake 98%
         intake.adjustSpeed(98 - intake.getSpeedPercent());
         shooter = new ShooterSubsystem(hardwareMap);
         vision = new VisionSubsystem(hardwareMap);
+        color = new IndexerColorSubsystem(hardwareMap);
+        upColor = IndexerColorSubsystem.tryCreate(hardwareMap, RobotConfig.UP_COLOR);
+        nectarTune = ShooterTune.load(ShooterTune.Piece.NECTAR);
+        pollenTune = ShooterTune.load(ShooterTune.Piece.POLLEN);
+        nectarTrim = nectarTune.trim;
+        pollenTrim = pollenTune.trim;
+        ramp = new RampSubsystem(hardwareMap);
+        revServo = new RevServoSubsystem(hardwareMap);
         targeting = new TargetingSubsystem(vision);
         applyTarget();
 
-        double step = RobotConfig.SHOOTER_RPM_STEP;
         menu.add("Target", () -> TARGET_NAMES[target],
                         () -> { target = (target + 1) % TARGET_NAMES.length; applyTarget(); },
                         () -> { target = (target + TARGET_NAMES.length - 1) % TARGET_NAMES.length; applyTarget(); })
             .add("Auto-aim", () -> aimMode.name().replace('_', ' '),
                         () -> aimMode = AimMode.values()[(aimMode.ordinal() + 1) % 3],
                         () -> aimMode = AimMode.values()[(aimMode.ordinal() + 2) % 3])
-            .add("Shot spot (TRIANGLE)", this::spotName,
-                        () -> spot = (spot + 1) % 4,
-                        () -> spot = (spot + 3) % 4)
-            .add("Manual RPM", () -> String.format("%.0f", manualRpm),
-                        () -> manualRpm = Range.clip(manualRpm + step, 0, RobotConfig.SHOOTER_MAX_RPM),
-                        () -> manualRpm = Range.clip(manualRpm - step, 0, RobotConfig.SHOOTER_MAX_RPM))
-            .add("RPM trim", () -> String.format("%+.0f", rpmTrim),
-                        () -> rpmTrim += step,
-                        () -> rpmTrim -= step)
+            .add("RPM trim NECTAR", () -> String.format("%+.0f", nectarTrim),
+                        () -> nectarTrim += RobotConfig.SHOOTER_RPM_STEP,
+                        () -> nectarTrim -= RobotConfig.SHOOTER_RPM_STEP)
+            .add("RPM trim POLLEN", () -> String.format("%+.0f", pollenTrim),
+                        () -> pollenTrim += RobotConfig.SHOOTER_RPM_STEP,
+                        () -> pollenTrim -= RobotConfig.SHOOTER_RPM_STEP)
             .add("Indexer NECTAR", () -> String.format("%.0f%%", nectarIndexerPct),
                         () -> nectarIndexerPct = Range.clip(nectarIndexerPct + RobotConfig.INDEX_SPEED_STEP, 0, 100),
                         () -> nectarIndexerPct = Range.clip(nectarIndexerPct - RobotConfig.INDEX_SPEED_STEP, 0, 100))
@@ -130,17 +153,21 @@ public class MainTeleOp extends OpMode {
 
     @Override
     public void loop() {
-        // Both controllers have the same layout; either driver can do anything.
         menu.update(gamepad1);
         menu.update(gamepad2);
         vision.update();
         targeting.update();
 
-        // OPTIONS = drive (heading) reset
         boolean reset1 = gamepad1.optionsWasPressed(), reset2 = gamepad2.optionsWasPressed();
         if (reset1 || reset2) drive.resetHeading();
 
-        // SQUARE = centering toggle (in ALWAYS mode it pauses / resumes instead)
+        if (gamepad1.triangleWasPressed() | gamepad2.triangleWasPressed()) ramp.toggle();
+
+        if (gamepad1.shareWasPressed() | gamepad2.shareWasPressed()) {
+            revServo.toggle();
+            revAutoOpen = false;
+        }
+
         boolean sq1 = gamepad1.squareWasPressed(), sq2 = gamepad2.squareWasPressed();
         if (sq1 || sq2) {
             if (aimMode == AimMode.ALWAYS) alwaysPaused = !alwaysPaused;
@@ -154,8 +181,7 @@ public class MainTeleOp extends OpMode {
         double lockTurn = aimLock.update(aimWanted, targeting.hasTarget(), targeting.getAimErrorDeg(),
                 targeting.getAimTurn(), yawRad, pinpointStatus.equals("READY"));
 
-        // Sticks = drive: whichever controller is pushed harder wins on each axis
-        double sx = -stronger(gamepad1.left_stick_y, gamepad2.left_stick_y); // minus: forward stick = forward
+        double sx = -stronger(gamepad1.left_stick_y, gamepad2.left_stick_y);
         double sy = -stronger(gamepad1.left_stick_x, gamepad2.left_stick_x);
         double turn = stronger(gamepad1.right_stick_x, gamepad2.right_stick_x);
         if (aimLock.isLocked()) {
@@ -164,32 +190,74 @@ public class MainTeleOp extends OpMode {
             drive.drive(sx, sy, turn);
         }
 
-        // LB (hold) = NECTAR shot RPMs, released = POLLEN
         pollen = !(gamepad1.left_bumper || gamepad2.left_bumper);
-        // POLLEN = its own shooter PIDF; NECTAR = RobotConfig's normal SHOOTER_KP / KI / KD
-        if (pollen) {
-            pollenGains.kP = RobotConfig.POLLEN_SHOOTER_KP;
-            pollenGains.kI = RobotConfig.POLLEN_SHOOTER_KI;
-            pollenGains.kD = RobotConfig.POLLEN_SHOOTER_KD;
-            pollenGains.kF = RobotConfig.POLLEN_SHOOTER_KF;
-            shooter.setGains(pollenGains);
-        } else {
-            shooter.setGains(null);
+        color.update();
+        if (upColor != null) upColor.update();
+        boolean newOnColor = color.consumeNewPiece();
+        boolean newOnUp = upColor != null && upColor.consumeNewPiece();
+        if (newOnColor || newOnUp) {
+            if (RobotConfig.REV_SERVO_OPEN_ON_NECTAR) {
+                revServo.open();
+                revOpenTimer.reset();
+                servoMoveTimer.reset();
+                revAutoOpen = true;
+            }
+            if (RobotConfig.NECTAR_HOLD_INDEXER && !nectarHold) {
+                nectarHold = true;
+                holdSpinTimer.reset();
+            }
+            if (colorTimer.seconds() >= RobotConfig.COLOR_SAME_PIECE_S) {
+                colorPieces = Math.min(colorPieces + 1, 3);
+            }
         }
-        // Indexer speed per piece (POLLEN 55%, NECTAR 90% to start)
+        if (revAutoOpen && !nectarHold && revOpenTimer.seconds() >= RobotConfig.REV_SERVO_NECTAR_OPEN_S) {
+            revServo.close();
+            revAutoOpen = false;
+        }
+        if (color.seesColor() || (upColor != null && upColor.seesColor())) colorTimer.reset();
+        if (colorPieces > 0) {
+            double rpm = Math.min(shooter.getLeftRpm(), shooter.getRightRpm());
+            if (!shooter.isSpinning()) {
+                shotArmed = false;
+                shotRecovering = false;
+            } else if (!shotArmed) {
+                shotArmed = true;
+                shotPeakRpm = rpm;
+            } else if (shotRecovering) {
+                shotLowRpm = Math.min(shotLowRpm, rpm);
+                if (rpm > shotLowRpm + RobotConfig.COLOR_SHOT_DIP_RPM / 2) {
+                    shotRecovering = false;
+                    shotPeakRpm = rpm;
+                }
+            } else {
+                shotPeakRpm = Math.max(shotPeakRpm, rpm);
+                double drop = Math.min(shotPeakRpm, shooter.getTargetRpm()) - rpm;
+                biggestColorDrop = Math.max(biggestColorDrop, drop);
+                if (drop > RobotConfig.COLOR_SHOT_DIP_RPM) {
+                    colorPieces--;
+                    lastShotDip = shotPeakRpm - rpm;
+                    shotRecovering = true;
+                    shotLowRpm = rpm;
+                }
+            }
+            if (colorPieces > 0 && colorTimer.seconds() > RobotConfig.COLOR_NECTAR_MAX_S) {
+                colorPieces = 0;
+            }
+            if (colorPieces == 0) shotArmed = false;
+        }
+        colorForcesNectar = colorPieces > 0;
+        if (colorForcesNectar) pollen = false;
+        if (pollen) {
+            shooter.setGains(pollenTune.gains());
+        } else {
+            shooter.setGains(nectarTune.gains());
+        }
         double indexerPct = pollen ? pollenIndexerPct : nectarIndexerPct;
         indexer.adjustSpeed(indexerPct - indexer.getSpeedPercent());
-        boolean y1 = gamepad1.triangleWasPressed(), y2 = gamepad2.triangleWasPressed();
-        if (y1 || y2) spot = (spot + 1) % 4;
-        double baseRpm = spotRpm();
-        // Distance map is NECTAR only; POLLEN always uses its spot / manual RPM
-        if (aimWanted && !pollen) baseRpm = DistanceRpm.rpmOr(targeting, baseRpm, false);
-        shooter.setTargetRpm(baseRpm + rpmTrim);
+        shooter.setTargetRpm(Range.clip(shotRpm() + trim(), 0, RobotConfig.SHOOTER_MAX_RPM));
 
         boolean outtakeAll = gamepad1.left_trigger > TRIGGER_THRESHOLD || gamepad2.left_trigger > TRIGGER_THRESHOLD;
 
-        // RB = shooter sequence: spin up, run the intake once at speed (until RB released); indexer stays manual on CROSS
-        // LT (reverse all) wins over RB: shooter runs backwards with the intake and indexer
         boolean shooting = gamepad1.right_bumper || gamepad2.right_bumper;
         if (outtakeAll) {
             shooter.setRawPower(RobotConfig.SHOOTER_REVERSE_POWER);
@@ -209,27 +277,39 @@ public class MainTeleOp extends OpMode {
         boolean indexFwd = gamepad1.cross || gamepad2.cross;
         boolean indexBack = gamepad1.circle || gamepad2.circle;
 
-        // Robot spinning fast -> run the intake (keeps going briefly after the spin slows)
         double turnRate = drive.getTurnRateDegPerSec();
         if (turnRate > RobotConfig.INTAKE_SPIN_DEG_PER_S) spinTimer.reset();
         boolean spinIntake = spinTimer.seconds() < RobotConfig.INTAKE_SPIN_LINGER_S;
 
-        // Intake: LT = reverse (outtake everything), RB = runs with the shooter feed, RT = in, fast spin = in
         if (outtakeAll) intake.reverse();
         else if (intakeIn || (shooting && shotFeeding) || spinIntake) intake.in();
         else intake.stop();
 
-        // Indexer is manual: LT = reverse, CROSS = index, CIRCLE = index backwards
+        if (nectarHold) {
+            if (!shooter.isSpinning()) holdSpinTimer.reset();
+            boolean servoReady = !revAutoOpen || !revServo.isConnected()
+                    || servoMoveTimer.seconds() >= RobotConfig.REV_SERVO_MOVE_S;
+            boolean rpmReady = shooter.atSpeed()
+                    || (shooter.isSpinning() && holdSpinTimer.seconds() >= RobotConfig.NECTAR_HOLD_MAX_SPIN_S);
+            if ((servoReady && rpmReady) || outtakeAll || colorPieces == 0) {
+                nectarHold = false;
+                revOpenTimer.reset();
+            }
+        }
+
         if (outtakeAll) indexer.negfeed();
-        else if (indexFwd) indexer.feed();
+        else if (indexFwd && !nectarHold) indexer.feed();
         else if (indexBack) indexer.negfeed();
         else indexer.stop();
 
-        // Indexer anti-jam: the subsystem backs the indexer up and goes forward again by itself.
-        // Buzz both drivers so they know it jammed (the only rumble in TeleOp).
         if (indexer.consumeJamEvent()) {
             gamepad1.rumbleBlips(3);
             gamepad2.rumbleBlips(3);
+        }
+        if (nectarHold) {
+            telemetry.addData("INDEXER", ">>> NECTAR: stopped until %s <<<",
+                    !shooter.isSpinning() ? "you hold RB (shooter at NECTAR RPM)"
+                            : !shooter.atSpeed() ? "shooter at NECTAR RPM" : "servo is open");
         }
         if (indexer.isJammed()) {
             telemetry.addData("INDEXER", ">>> JAMMED - backing up, then trying again <<<");
@@ -261,20 +341,29 @@ public class MainTeleOp extends OpMode {
         if (DistanceRpm.ENABLED && targeting.hasDistance()) {
             telemetry.addData("Distance (in)", "%.1f%s   %s", targeting.getDistanceIn(),
                     targeting.hasTarget() ? "" : " (last seen)",
-                    pollen ? "POLLEN: no map, using spot RPM"
-                            : DistanceRpm.hasMap(false)
-                            ? String.format("NECTAR map RPM %.0f", DistanceRpm.rpmFor(targeting.getDistanceIn(), false))
-                            : "NECTAR: no map yet - using spot RPM");
+                    pollen ? String.format("POLLEN: always %.0f RPM", RobotConfig.POLLEN_TELEOP_RPM)
+                            : String.format("NECTAR map RPM %.0f", shotRpm()));
         }
-        telemetry.addData("SHOT", "%s  %s%s", pollen ? "POLLEN" : "NECTAR", spotName(),
+        telemetry.addData("Color sensors", "%s %s   %s %s", RobotConfig.INDEXER_COLOR, seenName(color),
+                RobotConfig.UP_COLOR, upColor == null ? "NOT IN CONFIG" : seenName(upColor));
+        if (colorForcesNectar) {
+            telemetry.addData("COLOR", ">>> %d colored piece%s -> NECTAR until shot (%s) <<<",
+                    colorPieces, colorPieces == 1 ? "" : "s",
+                    !shotArmed ? "hold RB to shoot" : shotRecovering ? "RPM coming back" : "watching RPM");
+        }
+        if (biggestColorDrop > 0) telemetry.addData("Color shot dips", "last counted %.0f, biggest seen %.0f (needs %.0f)",
+                lastShotDip, biggestColorDrop, RobotConfig.COLOR_SHOT_DIP_RPM);
+        telemetry.addData("SHOT", "%s%s%s", rpmName(),
+                trim() != 0 ? String.format("  trim %+.0f", trim()) : "",
                 shooting ? (shotFeeding ? "   FIRING" : "   spinning up") : "");
-        telemetry.addData("Shooter PIDF", pollen
-                ? String.format("POLLEN  P %.4f  I %.4f  D %.4f  F %.2f", pollenGains.kP, pollenGains.kI,
-                        pollenGains.kD, pollenGains.kF)
-                : String.format("NECTAR  P %.4f  I %.4f  D %.4f  F 1.00", RobotConfig.SHOOTER_KP,
-                        RobotConfig.SHOOTER_KI, RobotConfig.SHOOTER_KD));
+        ShooterTune t = pollen ? pollenTune : nectarTune;
+        telemetry.addData("Shooter PIDF", "%s  P %.4f  I %.4f  D %.4f  F %.2f  (%s)", t.piece,
+                t.kP, t.kI, t.kD, t.kF, t.source());
         telemetry.addData("Shooter RPM", "target %.0f   L %.0f / R %.0f   %s", shooter.getTargetRpm(),
                 shooter.getLeftRpm(), shooter.getRightRpm(), shooter.atSpeed() ? "AT SPEED" : "");
+        telemetry.addData("Ramp (TRIANGLE)", "%s   %s", ramp.status(), ramp.spotsSource());
+        telemetry.addData("REV servo (SHARE)", "%s%s   %s", revServo.status(),
+                revAutoOpen ? " (NECTAR: opened, closing)" : "", revServo.spotsSource());
         telemetry.addData("Turn rate", "%.0f deg/s%s", turnRate, spinIntake ? "   SPIN INTAKE" : "");
         telemetry.addData("Heading hold", !drive.isHeadingHold() ? "OFF"
                 : drive.isHoldingHeading() ? String.format("LOCKED  corr %+.2f", drive.getHoldCorrection()) : "on");
@@ -289,14 +378,23 @@ public class MainTeleOp extends OpMode {
         return Math.abs(a) >= Math.abs(b) ? a : b;
     }
 
-    private double spotRpm() {
-        if (spot >= 3) return manualRpm;
-        return (pollen ? RobotConfig.POLLEN_SPOT_RPMS : RobotConfig.NECTAR_SPOT_RPMS)[spot];
+    private double trim() {
+        return pollen ? pollenTrim : nectarTrim;
     }
 
-    private String spotName() {
-        if (spot >= 3) return "MANUAL (" + Math.round(manualRpm) + ")";
-        return RobotConfig.SPOT_NAMES[spot] + " = " + Math.round(spotRpm());
+    private static String seenName(IndexerColorSubsystem s) {
+        return s.getSeen() == IndexerColorSubsystem.Seen.NOTHING ? "nothing" : s.getSeen().name();
+    }
+
+    private double shotRpm() {
+        if (pollen) return RobotConfig.POLLEN_TELEOP_RPM;
+        return DistanceRpm.rpmOr(targeting, RobotConfig.NECTAR_NO_TAG_RPM, false);
+    }
+
+    private String rpmName() {
+        if (pollen) return "POLLEN = " + Math.round(RobotConfig.POLLEN_TELEOP_RPM) + " (fixed)";
+        if (!targeting.hasDistance()) return "NECTAR = " + Math.round(shotRpm()) + " (no tag seen yet)";
+        return "NECTAR map = " + Math.round(shotRpm());
     }
 
     private void applyTarget() {

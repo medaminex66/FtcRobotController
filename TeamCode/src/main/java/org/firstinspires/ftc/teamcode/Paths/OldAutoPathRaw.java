@@ -19,7 +19,7 @@ import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 
-@Disabled  // old: made before the robot's front was turned 90°
+@Disabled
 @Autonomous(name = "Old: AutoPath (paths only)", group = "Old")
 public class OldAutoPathRaw extends LinearOpMode {
 
@@ -39,7 +39,6 @@ public class OldAutoPathRaw extends LinearOpMode {
     private final Pose point8 = poseFactory.of(32.0464, 117.5113, -74.0499);
     private final Pose point8Control1 = poseFactory.of(46.3156, 67.5848, 0);
 
-    // Autonomous routine
     public Command autoRoutine() {
         return sequential(
                 follow(follower, path1()),

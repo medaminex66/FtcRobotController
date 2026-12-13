@@ -19,7 +19,7 @@ import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 
-@Disabled  // old: made before the robot's front was turned 90°
+@Disabled
 @Autonomous(name = "Old: Forward + Turn Test", group = "Old")
 public class OldForwardTurnTest extends LinearOpMode {
 
@@ -30,7 +30,6 @@ public class OldForwardTurnTest extends LinearOpMode {
     private final Pose start = poseFactory.of(56, 8, 90);
     private final Pose path1 = poseFactory.of(56.0027, 26.7892, 180);
 
-    // Autonomous routine
     public Command autoRoutine() {
         return sequential(
                 follow(follower, path1())
@@ -44,8 +43,6 @@ public class OldForwardTurnTest extends LinearOpMode {
         follower.setPose(start);
         follower.update();
 
-        // Tracking check: during INIT, push the robot by hand and watch the numbers.
-        // If any of them move the wrong way, the Pinpoint setup in Constants is wrong.
         while (opModeInInit()) {
             follower.update();
             telemetry.addLine("TRACKING CHECK (push the robot by hand)");
@@ -60,7 +57,6 @@ public class OldForwardTurnTest extends LinearOpMode {
         }
         if (isStopRequested()) return;
 
-        // Wherever the robot is when PLAY is pressed counts as the start pose.
         follower.setPose(start);
         follower.update();
         schedule(autoRoutine());

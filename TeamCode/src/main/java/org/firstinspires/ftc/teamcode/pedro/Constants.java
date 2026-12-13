@@ -18,8 +18,6 @@ import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 
 public class Constants {
     public static MecanumConfig drivetrainConfig = new MecanumConfig(c -> {
-        // The robot's front is rotated 90° from the hardware names (TeleOp feeds the forward
-        // stick into DriveSubsystem's "x"). This rotated mapping matches TeleOp — don't "fix" it.
         c.frontLeftName.set("FRwheel");
         c.frontRightName.set("BRwheel");
         c.backLeftName.set("FLwheel");
@@ -34,13 +32,11 @@ public class Constants {
         c.podType.set(GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD);
         c.xPodOffset.set(2.730100136103593);
         c.yPodOffset.set(-0.3909826654148853);
-        // REVERSED: with FORWARD, pushing the robot forward made Pedro's pose go backward (2026-11-27 push test).
         c.xPodDirection.set(GoBildaPinpointDriver.EncoderDirection.REVERSED);
         c.yPodDirection.set(GoBildaPinpointDriver.EncoderDirection.FORWARD);
         c.globalDistanceUnit.set(DistanceUnit.INCH);
         c.offsetUnits.set(DistanceUnit.INCH);
     });
-
     public static ForesightConfig foresightConfig = new ForesightConfig(
             c -> {
                 Controller primaryTranslationalForward = Controller.proportional(0.5497608613374952);
@@ -66,7 +62,10 @@ public class Constants {
                 c.naturalStrafeDeceleration.set(61.90550004000426);
             }
     );
+    private static final double DEFAULT_MAX_PATH_SPEED = foresightConfig.maxPathSpeed.get();
+
     public static Follower create(HardwareMap h) {
+        foresightConfig.maxPathSpeed.set(DEFAULT_MAX_PATH_SPEED);
         return new Follower(
                 new PinpointLocalizer(h, localizerConfig),
                 new Mecanum(h, drivetrainConfig),

@@ -22,24 +22,14 @@ import org.firstinspires.ftc.teamcode.subsystems.IntakeSubsystem;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Starts at (56, 8) facing 90°, slides LEFT along the bottom wall to the corner without turning,
- * then sweeps back and forth SWEEPS times with the intake running.
- * Points come from the visualizer screenshot (waypoint ~(24, 5.5), corner ~(2.6, 5)), pulled
- * off the walls so the robot's center stays WALL_GAP inches away from them.
- */
 @Autonomous(name = "Test: Intake Sweep", group = "Test")
 public class IntakeSweepTest extends LinearOpMode {
-
-    // ---- Tune these ----
-    private static final int SWEEPS = 4;              // corner-and-back trips with the intake on
-    // Intakes are on the robot's LEFT and RIGHT sides. Facing 90° (up), the left intake faces the
-    // corner, so the robot just slides sideways into the artifacts. No turning needed.
+    private static final int SWEEPS = 4;
     private static final double HEADING = 90;
-    private static final double WALL_GAP = 9.0;       // robot center to wall (half the robot's size)
-    private static final double NEAR_X = 24;          // outer end of each sweep (visualizer waypoint)
-    private static final double CORNER_X = WALL_GAP - 6; // corner end of each sweep: 6" past the wall gap
-    private static final double LEG_TIMEOUT_MS = 3000; // give up on a leg if the robot is stuck on the wall
+    private static final double WALL_GAP = 9.0;
+    private static final double NEAR_X = 24;
+    private static final double CORNER_X = WALL_GAP - 6;
+    private static final double LEG_TIMEOUT_MS = 3000;
 
     private final PoseFactory poseFactory = PoseFactory.degrees();
     private final Pose start = poseFactory.of(56, 8, HEADING);
@@ -90,8 +80,6 @@ public class IntakeSweepTest extends LinearOpMode {
         return sequential(steps.toArray(new Command[0]));
     }
 
-    /** Drive a straight line, holding HEADING. Ends when Pedro is really done (not atParametricEnd,
-     *  which fires early), or after LEG_TIMEOUT_MS if the robot is pushing against the wall. */
     private Command drive(Pose from, Pose to) {
         Command follow = new CommandBuilder()
                 .setStart(() -> follower.follow(Paths.line(from, to).linear(from, to)))

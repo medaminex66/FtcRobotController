@@ -26,25 +26,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-/**
- * One OpMode for the whole shooter:
- *  - build a distance -> RPM map for NECTAR and for POLLEN (about 10 spots each)
- *  - tune the flywheel PIDF (kS, kV, kP, kI, kD) with live spin-up / recovery numbers
- *  - OPTIONS shows a PHOTO screen with every value to copy into RobotConfig
- *
- * Gamepad 1:
- *   sticks = drive          LB (hold) = aim lock on the tags
- *   RB = flywheel on/off    CROSS (hold) = index      CIRCLE (hold) = index backwards
- *   RT = intake             LT = intake reverse
- *   TRIANGLE = SAVE point (Limelight distance + current RPM) for the current piece
- *   SQUARE = undo last point of the current piece
- *   OPTIONS = photo screen on/off       SHARE = reset the PIDF shot stats
- *   D-pad = settings menu (piece, RPM, RPM source, PIDF gains, target)
- */
 @TeleOp(name = "Tune 6: Shot Map + PIDF", group = "Tuning")
 public class Tune6ShotMapPIDF extends OpMode {
     private static final String FILE = "/sdcard/FIRST/shot_map.txt";
-    private static final double REPLACE_WITHIN_IN = 3.0; // saving near an old point replaces it
+    private static final double REPLACE_WITHIN_IN = 3.0;
 
     private static final String[] TARGET_NAMES = {
             "RED auto (upward CELL)", "BLUE auto (upward CELL)",
@@ -64,16 +49,15 @@ public class Tune6ShotMapPIDF extends OpMode {
     private final DriverMenu menu = new DriverMenu();
     private final AimLock aimLock = new AimLock();
 
-    private final List<double[]> nectar = new ArrayList<>(); // {distance_in, rpm}
+    private final List<double[]> nectar = new ArrayList<>();
     private final List<double[]> pollen = new ArrayList<>();
     private boolean isPollen = false;
-    private boolean useMap = false;  // RPM source: false = manual, true = from the map being built
+    private boolean useMap = false;
     private double manualRpm = RobotConfig.SHOOTER_TARGET_RPM;
     private int target = 0;
     private boolean photo = false;
     private String status = "";
 
-    // PIDF measurements
     private final ElapsedTime spinUpTimer = new ElapsedTime();
     private final ElapsedTime dipTimer = new ElapsedTime();
     private final ElapsedTime calmTimer = new ElapsedTime();
@@ -81,13 +65,11 @@ public class Tune6ShotMapPIDF extends OpMode {
     private double spinUpMs = 0, recoveryMs = 0, dipLowest = 0, lowestThisDip = 0, worstRecoveryMs = 0;
     private double avgErrLeft = 0, avgErrRight = 0, lastTarget = 0;
     private boolean errMeasured = false;
-    // Feedforward-only test: P/I/D switched off so the steady error shows how good kV is.
     private boolean ffOnly = false;
     private double savedKp, savedKi, savedKd;
     private int shots = 0;
 
-    // AUTO kS/kV: run fixed powers, read the RPM each one gives, fit power = kS + kV * rpm.
-    private static final double[] AUTO_POWERS = {0.40, 0.60, 0.85}; // at 12 V
+    private static final double[] AUTO_POWERS = {0.40, 0.60, 0.85};
     private static final double AUTO_SETTLE_S = 2.5, AUTO_SAMPLE_S = 1.0;
     private VoltageSensor battery;
     private boolean autoFf = false;
@@ -172,7 +154,6 @@ public class Tune6ShotMapPIDF extends OpMode {
         vision.update();
         targeting.update();
 
-        // Drive + LB aim lock
         boolean aimWanted = gamepad1.left_bumper;
         double yawRad = aimWanted ? drive.getYawRad() : 0;
         String pinpointStatus = aimWanted ? drive.getPinpointStatus() : "";
@@ -184,7 +165,6 @@ public class Tune6ShotMapPIDF extends OpMode {
             drive.drive(gamepad1.left_stick_x, -gamepad1.left_stick_y, gamepad1.right_stick_x);
         }
 
-        // Buttons
         if (gamepad1.optionsWasPressed()) photo = !photo;
         if (gamepad1.shareWasPressed()) clearStats();
         if (gamepad1.rightBumperWasPressed()) {
@@ -195,10 +175,9 @@ public class Tune6ShotMapPIDF extends OpMode {
         if (gamepad1.triangleWasPressed()) savePoint();
         if (gamepad1.squareWasPressed()) undoPoint();
 
-        // Shooter
         double rpm = currentRpm();
         if (Math.abs(rpm - lastTarget) >= RobotConfig.SHOOTER_RPM_TOLERANCE) {
-            startSpinUpTimer(); // big new target -> time the step response (ignores small map drift)
+            startSpinUpTimer();
             lastTarget = rpm;
         }
         shooter.setTargetRpm(rpm);
@@ -221,8 +200,6 @@ public class Tune6ShotMapPIDF extends OpMode {
         if (photo) showPhoto(); else showMain();
         telemetry.update();
     }
-
-    // ---------------------------------------------------------------- screens
 
     private void showMain() {
         if (autoFf) {
@@ -294,7 +271,6 @@ public class Tune6ShotMapPIDF extends OpMode {
         telemetry.addLine("Also saved on the hub: " + FILE);
     }
 
-    /** "36.0:2100   48.5:2250   60.0:2350" - three per line so 10 points fit on 4 lines. */
     private static String pairs(List<double[]> pts) {
         if (pts.isEmpty()) return "   (none yet)";
         StringBuilder sb = new StringBuilder();
@@ -304,8 +280,6 @@ public class Tune6ShotMapPIDF extends OpMode {
         }
         return sb.toString();
     }
-
-    // ---------------------------------------------------------------- map
 
     private List<double[]> points() {
         return isPollen ? pollen : nectar;
@@ -327,7 +301,6 @@ public class Tune6ShotMapPIDF extends OpMode {
         return manualRpm;
     }
 
-    /** Nudging the RPM always goes to MANUAL, starting from whatever the map was giving. */
     private void nudgeRpm(double delta) {
         manualRpm = Range.clip(currentRpm() + delta, 0, RobotConfig.SHOOTER_MAX_RPM);
         useMap = false;
@@ -355,7 +328,6 @@ public class Tune6ShotMapPIDF extends OpMode {
     private void undoPoint() {
         List<double[]> pts = points();
         if (pts.isEmpty()) return;
-        // remove the point closest to where the robot is now (or the last one if no tags)
         int idx = pts.size() - 1;
         if (targeting.hasDistance()) {
             double best = Double.MAX_VALUE;
@@ -379,7 +351,6 @@ public class Tune6ShotMapPIDF extends OpMode {
         }
     }
 
-    /** Picks up where the last session left off. */
     private void load() {
         File f = new File(FILE);
         if (!f.exists()) { status = "No saved map yet - starting fresh"; return; }
@@ -398,8 +369,6 @@ public class Tune6ShotMapPIDF extends OpMode {
             status = "Could not read " + FILE + " - starting fresh";
         }
     }
-
-    // ---------------------------------------------------------------- PIDF measurement
 
     private void toggleFfOnly() {
         if (!ffOnly) {
@@ -440,7 +409,6 @@ public class Tune6ShotMapPIDF extends OpMode {
         autoTimer.reset();
         if (autoStep < AUTO_POWERS.length) return;
 
-        // Done: straight-line fit of power vs RPM for each side
         autoFf = false;
         shooter.stop();
         double[] l = fitLine(autoRpmL), r = fitLine(autoRpmR);
@@ -454,7 +422,6 @@ public class Tune6ShotMapPIDF extends OpMode {
         gamepad1.rumbleBlips(3);
     }
 
-    /** Least-squares line power = kS + kV * rpm through the AUTO points. Returns {kS, kV} or null. */
     private static double[] fitLine(double[] rpms) {
         int n = rpms.length;
         double sx = 0, sy = 0, sxx = 0, sxy = 0;
@@ -491,7 +458,7 @@ public class Tune6ShotMapPIDF extends OpMode {
         boolean reached = slowest >= target - RobotConfig.SHOOTER_RPM_TOLERANCE;
 
         if (!waitingForSpeed && !inDip && calmTimer.seconds() > 1.0) {
-            if (!errMeasured) {  // first reading: start from the real error instead of easing up from 0
+            if (!errMeasured) {
                 avgErrLeft = shooter.getLeftRpm() - target;
                 avgErrRight = shooter.getRightRpm() - target;
                 errMeasured = true;
@@ -531,7 +498,7 @@ public class Tune6ShotMapPIDF extends OpMode {
     @Override
     public void stop() {
         autoFf = false;
-        if (ffOnly) toggleFfOnly(); // put P/I/D back so the next OpMode doesn't run with them at 0
+        if (ffOnly) toggleFfOnly();
         drive.stop();
         intake.stop();
         indexer.stop();

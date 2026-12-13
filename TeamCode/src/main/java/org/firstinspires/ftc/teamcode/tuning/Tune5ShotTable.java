@@ -115,7 +115,6 @@ public class Tune5ShotTable extends OpMode {
         telemetry.update();
     }
 
-    /** One "distance, rpm" line per saved shot, ready to paste into the Shot Curve page. */
     private String csvLines() {
         StringBuilder sb = new StringBuilder();
         for (double[] p : points) {
