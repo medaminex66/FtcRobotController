@@ -29,7 +29,7 @@ public class TargetingSubsystem {
             return;
         }
 
-        aimErrorDeg = vision.getTxDeg() - RobotConfig.AIM_OFFSET_DEG;
+        aimErrorDeg = vision.getTxDeg() - vision.getAimOffsetDeg();
 
         if (hadTarget && dt > 0) {
             double rawRate = (aimErrorDeg - lastErrorDeg) / dt;
@@ -50,10 +50,6 @@ public class TargetingSubsystem {
 
     public boolean hasTarget() {
         return hasTarget;
-    }
-
-    public boolean hasDistance() {
-        return hasDistance;
     }
 
     public double getDistanceIn() {

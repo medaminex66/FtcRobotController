@@ -13,7 +13,7 @@ public class ColorSensorTest extends LinearOpMode {
 
     @Override
     public void runOpMode() {
-        IndexerColorSubsystem main = new IndexerColorSubsystem(hardwareMap);
+        IndexerColorSubsystem main = new IndexerColorSubsystem(hardwareMap, RobotConfig.INDEXER_COLOR);
         IndexerColorSubsystem up = IndexerColorSubsystem.tryCreate(hardwareMap, RobotConfig.UP_COLOR);
         IndexerColorSubsystem color = main;
         int redCount = 0, blueCount = 0;
@@ -30,15 +30,14 @@ public class ColorSensorTest extends LinearOpMode {
                 redCount = 0;
                 blueCount = 0;
             }
-            if (gamepad1.dpadRightWasPressed()) IndexerColorSubsystem.PRESENT_CM += 0.5;
+            if (gamepad1.dpadRightWasPressed()) RobotConfig.COLOR_PRESENT_CM += 0.5;
             if (gamepad1.dpadLeftWasPressed())
-                IndexerColorSubsystem.PRESENT_CM = Math.max(0.5, IndexerColorSubsystem.PRESENT_CM - 0.5);
-            if (gamepad1.circleWasPressed()) IndexerColorSubsystem.USE_DISTANCE = !IndexerColorSubsystem.USE_DISTANCE;
+                RobotConfig.COLOR_PRESENT_CM = Math.max(0.5, RobotConfig.COLOR_PRESENT_CM - 0.5);
+            if (gamepad1.circleWasPressed()) RobotConfig.COLOR_USE_DISTANCE = !RobotConfig.COLOR_USE_DISTANCE;
             if (gamepad1.dpadUpWasPressed()) color.setGain(color.getGain() + 1);
             if (gamepad1.dpadDownWasPressed()) color.setGain(color.getGain() - 1);
 
-            color.update();
-            if (color.consumeNewPiece()) {
+            if (color.update()) {
                 if (color.getSeen() == Seen.RED) { gamepad1.rumble(400); redCount++; }
                 if (color.getSeen() == Seen.BLUE) { gamepad1.rumbleBlips(2); blueCount++; }
             }
@@ -56,14 +55,14 @@ public class ColorSensorTest extends LinearOpMode {
                     color.isPresent() ? "PIECE THERE" : "empty");
             else telemetry.addLine("Distance: this sensor can't measure it (color only)");
             telemetry.addData("Distance trigger (CIRCLE, D-pad L/R)", "%s  piece if <= %.1f cm",
-                    IndexerColorSubsystem.USE_DISTANCE ? "ON" : "OFF", IndexerColorSubsystem.PRESENT_CM);
+                    RobotConfig.COLOR_USE_DISTANCE ? "ON" : "OFF", RobotConfig.COLOR_PRESENT_CM);
             telemetry.addData("Gain (D-pad up/down)", "%.0f", color.getGain());
             telemetry.addData("Seen so far", "RED %d   BLUE %d", redCount, blueCount);
             telemetry.addLine();
             telemetry.addLine(String.format("RED = hue >= %.0f or <= %.0f, BLUE = hue %.0f-%.0f, sat >= %.2f",
-                    IndexerColorSubsystem.RED_HUE_LOW, IndexerColorSubsystem.RED_HUE_HIGH,
-                    IndexerColorSubsystem.BLUE_HUE_LOW, IndexerColorSubsystem.BLUE_HUE_HIGH,
-                    IndexerColorSubsystem.MIN_SATURATION));
+                    RobotConfig.COLOR_RED_HUE_LOW, RobotConfig.COLOR_RED_HUE_HIGH,
+                    RobotConfig.COLOR_BLUE_HUE_LOW, RobotConfig.COLOR_BLUE_HUE_HIGH,
+                    RobotConfig.COLOR_MIN_SATURATION));
             telemetry.update();
         }
     }

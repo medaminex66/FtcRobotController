@@ -1,11 +1,14 @@
 package org.firstinspires.ftc.teamcode.util;
 
 import com.qualcomm.robotcore.hardware.Gamepad;
+import com.qualcomm.robotcore.util.Range;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.DoubleConsumer;
+import java.util.function.DoubleSupplier;
 import java.util.function.Supplier;
 
 public class DriverMenu {
@@ -30,6 +33,13 @@ public class DriverMenu {
         return this;
     }
 
+    public DriverMenu number(String name, String format, DoubleSupplier get, DoubleConsumer set,
+                             double step, double min, double max) {
+        return add(name, () -> String.format(format, get.getAsDouble()),
+                () -> set.accept(Range.clip(get.getAsDouble() + step, min, max)),
+                () -> set.accept(Range.clip(get.getAsDouble() - step, min, max)));
+    }
+
     public void update(Gamepad gamepad) {
         if (items.isEmpty()) return;
         if (gamepad.dpadRightWasPressed()) selected = (selected + 1) % items.size();
@@ -39,7 +49,6 @@ public class DriverMenu {
     }
 
     public void show(Telemetry telemetry) {
-        telemetry.addLine("SETTINGS (D-pad  change) ");
         for (int i = 0; i < items.size(); i++) {
             Item it = items.get(i);
             telemetry.addLine(String.format("%s %s: %s", i == selected ? ">>" : "    ", it.name, it.value.get()));

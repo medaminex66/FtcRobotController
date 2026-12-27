@@ -4,11 +4,12 @@ import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 
 import org.firstinspires.ftc.teamcode.subsystems.DriveSubsystem;
+import org.firstinspires.ftc.teamcode.subsystems.RampSubsystem;
+import org.firstinspires.ftc.teamcode.subsystems.RevServoSubsystem;
+import org.firstinspires.ftc.teamcode.subsystems.RobotConfig;
 
 @Autonomous(name = "Park Forward", group = "Match")
 public class ParkForward extends LinearOpMode {
-
-    private static final double SPEED = 0.90;
 
     @Override
     public void runOpMode() {
@@ -16,15 +17,18 @@ public class ParkForward extends LinearOpMode {
         drive.setFieldCentric(false);
         drive.setHeadingHold(false);
 
-        double stick = Math.cbrt(SPEED);
+        double stick = Math.cbrt(RobotConfig.PARK_FORWARD_SPEED);
 
-        telemetry.addLine("Press start: drives forward at 90% until you press stop.");
+        telemetry.addLine("Press start: drives forward until you press stop.");
         telemetry.update();
         waitForStart();
+        if (isStopRequested()) return;
+        new RampSubsystem(hardwareMap).hold();
+        new RevServoSubsystem(hardwareMap).hold();
 
         while (opModeIsActive()) {
             drive.drive(stick, 0, 0);
-            telemetry.addData("Driving forward", "%.0f%%", SPEED * 100);
+            telemetry.addData("Driving forward", "%.0f%%", RobotConfig.PARK_FORWARD_SPEED * 100);
             telemetry.update();
         }
         drive.drive(0, 0, 0);

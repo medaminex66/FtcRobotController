@@ -12,16 +12,13 @@ import org.firstinspires.ftc.robotcore.external.navigation.UnnormalizedAngleUnit
 public class DriveSubsystem {
     private final DcMotor frWheel, flWheel, brWheel, blWheel;
     private final GoBildaPinpointDriver pinpoint;
-    private double heading;
     private double headingOffset = 0;
     private boolean fieldCentric = true;
     private double speedPercent = 100;
     private double turnPercent = 100;
 
     private boolean headingHold = true;
-    private boolean holding = false;
     private double holdHeading = 0;
-    private double holdCorrection = 0;
     private final ElapsedTime settleTimer = new ElapsedTime();
 
     public DriveSubsystem(HardwareMap hardwareMap) {
@@ -58,29 +55,20 @@ public class DriveSubsystem {
         double yaw = rawYaw();
 
         boolean translating = x != 0 || y != 0;
-        if (!headingHold || rx != 0 || !translating) {
-            settleTimer.reset();
-            holding = false;
+        if (!headingHold || rx != 0 || !translating) settleTimer.reset();
+        if (settleTimer.seconds() < RobotConfig.HEADING_HOLD_SETTLE_S) {
             holdHeading = yaw;
-            holdCorrection = 0;
-        } else if (settleTimer.seconds() < RobotConfig.HEADING_HOLD_SETTLE_S) {
-            holding = false;
-            holdHeading = yaw;
-            holdCorrection = 0;
         } else {
-            holding = true;
             double error = Math.atan2(Math.sin(holdHeading - yaw), Math.cos(holdHeading - yaw));
-            holdCorrection = Range.clip(RobotConfig.HEADING_HOLD_KP * error,
+            rx = Range.clip(RobotConfig.HEADING_HOLD_KP * error,
                     -RobotConfig.HEADING_HOLD_MAX, RobotConfig.HEADING_HOLD_MAX)
                     * RobotConfig.HEADING_HOLD_DIRECTION;
-            rx = holdCorrection;
         }
         applyPowers(x, y, rx, yaw);
     }
 
     public void driveWithTurn(double stickX, double stickY, double turnPower) {
         settleTimer.reset();
-        holding = false;
         double yaw = rawYaw();
         holdHeading = yaw;
         applyPowers(scaled(-stickX), scaled(stickY), turnPower, yaw);
@@ -94,16 +82,8 @@ public class DriveSubsystem {
         return headingHold;
     }
 
-    public boolean isHoldingHeading() {
-        return holding;
-    }
-
-    public double getHoldCorrection() {
-        return holdCorrection;
-    }
-
     private void applyPowers(double x, double y, double rx, double yaw) {
-        heading = fieldCentric ? yaw - headingOffset : 0;
+        double heading = fieldCentric ? yaw - headingOffset : 0;
 
         double rotX = x * Math.cos(-heading) - y * Math.sin(-heading);
         double rotY = x * Math.sin(-heading) + y * Math.cos(-heading);
@@ -132,12 +112,8 @@ public class DriveSubsystem {
         return Math.abs(pinpoint.getHeadingVelocity(UnnormalizedAngleUnit.DEGREES));
     }
 
-    public String getPinpointStatus() {
-        return pinpoint.getDeviceStatus().name();
-    }
-
-    public double getHeadingDeg() {
-        return Math.toDegrees(heading);
+    public boolean isPinpointReady() {
+        return pinpoint.getDeviceStatus() == GoBildaPinpointDriver.DeviceStatus.READY;
     }
 
     public void stop() {
@@ -147,12 +123,12 @@ public class DriveSubsystem {
         brWheel.setPower(0);
     }
 
-    public void adjustSpeed(double deltaPercent) {
-        speedPercent = Math.max(10, Math.min(100, speedPercent + deltaPercent));
+    public void setSpeed(double percent) {
+        speedPercent = percent;
     }
 
-    public void adjustTurnSpeed(double deltaPercent) {
-        turnPercent = Math.max(10, Math.min(100, turnPercent + deltaPercent));
+    public void setTurnSpeed(double percent) {
+        turnPercent = percent;
     }
 
     public double getSpeedPercent() {

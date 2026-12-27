@@ -1,37 +1,33 @@
 package org.firstinspires.ftc.teamcode.util;
 
+import org.firstinspires.ftc.teamcode.subsystems.DriveSubsystem;
+import org.firstinspires.ftc.teamcode.subsystems.RobotConfig;
 import org.firstinspires.ftc.teamcode.subsystems.TargetingSubsystem;
 
 public class AimLock {
-    private static final double GIVE_UP_EXTRA_DEG = 15;
-
     private boolean locked = false;
     private boolean holding = false;
-    private boolean gaveUp = false;
     private double targetHeadingRad = 0;
     private double errorDeg = 0;
     private double holdStartErrorDeg = 0;
 
-    public double update(boolean wanted, boolean tagVisible, double tagErrorDeg, double visibleTurn,
-                         double yawRad, boolean pinpointReady) {
+    public double update(boolean wanted, TargetingSubsystem targeting, DriveSubsystem drive) {
         if (!wanted) {
             locked = false;
             holding = false;
-            gaveUp = false;
             return 0;
         }
-        if (tagVisible) {
+        double yawRad = drive.getYawRad();
+        if (targeting.hasTarget()) {
             locked = true;
             holding = false;
-            gaveUp = false;
-            targetHeadingRad = yawRad - Math.toRadians(tagErrorDeg);
-            errorDeg = tagErrorDeg;
-            return visibleTurn;
+            errorDeg = targeting.getAimErrorDeg();
+            targetHeadingRad = yawRad - Math.toRadians(errorDeg);
+            return targeting.getAimTurn();
         }
         if (!locked) return 0;
-        if (!pinpointReady) {
+        if (!drive.isPinpointReady()) {
             locked = false;
-            gaveUp = true;
             return 0;
         }
 
@@ -42,10 +38,9 @@ public class AimLock {
             holding = true;
             holdStartErrorDeg = Math.abs(errorDeg);
         }
-        if (Math.abs(errorDeg) > holdStartErrorDeg + GIVE_UP_EXTRA_DEG) {
+        if (Math.abs(errorDeg) > holdStartErrorDeg + RobotConfig.AIM_GIVE_UP_DEG) {
             locked = false;
             holding = false;
-            gaveUp = true;
             return 0;
         }
         return TargetingSubsystem.turnFor(errorDeg);
@@ -53,14 +48,6 @@ public class AimLock {
 
     public boolean isLocked() {
         return locked;
-    }
-
-    public boolean isHolding() {
-        return holding;
-    }
-
-    public boolean gaveUp() {
-        return gaveUp;
     }
 
     public double getErrorDeg() {

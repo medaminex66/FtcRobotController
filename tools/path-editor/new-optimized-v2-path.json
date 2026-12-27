@@ -1,0 +1,119 @@
+{
+  "start": {
+    "x": 58.5,
+    "y": 8.68,
+    "h": 90
+  },
+  "segments": [
+    {
+      "name": "Path 1",
+      "note": "to the left wall",
+      "type": "line",
+      "ctrl": null,
+      "end": {
+        "x": 0,
+        "y": 35.37,
+        "h": 180
+      },
+      "turn": "short",
+      "pressWall": true
+    },
+    {
+      "name": "Path 2",
+      "note": "slow down into the garden",
+      "type": "line",
+      "ctrl": null,
+      "end": {
+        "x": 0,
+        "y": 6.8,
+        "h": 180
+      },
+      "turn": "constant",
+      "speed": 0.5,
+      "pressWall": true,
+      "pauseAfter": 1
+    },
+    {
+      "name": "Path 3",
+      "note": "curve to shoot spot (ramp moves)",
+      "type": "cubic",
+      "ctrl": {
+        "x": 19.49,
+        "y": 60.67
+      },
+      "ctrl2": {
+        "x": 13.02,
+        "y": 122.46
+      },
+      "end": {
+        "x": 55.6,
+        "y": 132.93,
+        "h": -99
+      },
+      "turn": "short"
+    },
+    {
+      "name": "Path 4",
+      "note": "below the top-wall pickup",
+      "type": "line",
+      "ctrl": null,
+      "end": {
+        "x": 43.37,
+        "y": 113.72,
+        "h": 0
+      },
+      "turn": "short"
+    },
+    {
+      "name": "Path 5",
+      "note": "up into the pickup",
+      "type": "line",
+      "ctrl": null,
+      "end": {
+        "x": 42.88,
+        "y": 135.06,
+        "h": 0
+      },
+      "turn": "constant",
+      "pressWall": true,
+      "pauseAfter": 1
+    },
+    {
+      "name": "Path 6",
+      "note": "straight back down",
+      "type": "line",
+      "ctrl": null,
+      "end": {
+        "x": 43.44,
+        "y": 112.15,
+        "h": 0
+      },
+      "turn": "constant"
+    },
+    {
+      "name": "Path 7",
+      "note": "to shoot spot 2",
+      "type": "line",
+      "ctrl": null,
+      "end": {
+        "x": 55.54,
+        "y": 132.87,
+        "h": -109
+      },
+      "turn": "short"
+    },
+    {
+      "name": "Park",
+      "note": "to the base box",
+      "type": "line",
+      "ctrl": null,
+      "end": {
+        "x": 16.8,
+        "y": 118.13,
+        "h": 0
+      },
+      "turn": "short",
+      "pressWall": true
+    }
+  ]
+}

@@ -77,7 +77,7 @@ public class Tune4LimelightAlign extends OpMode {
                 ? String.format("%s, %d tags", vision.cellName(), vision.getTagCount())
                 : "NO TAGS - point the camera at our CELL");
         if (targeting.hasTarget()) {
-            telemetry.addData("tx (deg)", "%+.2f", vision.getTxDeg());
+            telemetry.addData("tx / aim offset (deg)", "%+.2f / %+.1f", vision.getTxDeg(), vision.getAimOffsetDeg());
             telemetry.addData("Aim error (deg)", "%+.2f  %s", targeting.getAimErrorDeg(),
                     targeting.isAimed() ? "ALIGNED" : "");
             telemetry.addData("Turn power", "%+.3f", turn);

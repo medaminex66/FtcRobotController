@@ -14,14 +14,34 @@ import java.util.List;
 public class VisionSubsystem {
     public enum Alliance { RED, BLUE }
 
+    public enum Target {
+        RED_AUTO("RED auto (upward CELL)", Alliance.RED, -1),
+        BLUE_AUTO("BLUE auto (upward CELL)", Alliance.BLUE, -1),
+        RED_SCORING("RED SCORING 30-33", Alliance.RED, 0),
+        RED_AUDIENCE("RED AUDIENCE 34-37", Alliance.RED, 1),
+        BLUE_SCORING("BLUE SCORING 42-45", Alliance.BLUE, 3),
+        BLUE_AUDIENCE("BLUE AUDIENCE 38-41", Alliance.BLUE, 2);
+
+        public final String label;
+        final Alliance alliance;
+        final int cell;
+
+        Target(String label, Alliance alliance, int cell) {
+            this.label = label;
+            this.alliance = alliance;
+            this.cell = cell;
+        }
+    }
+
     private final Limelight3A limelight;
     private Alliance alliance = Alliance.RED;
+    private Target target = Target.RED_AUTO;
     private int fixedCell = -1;
 
     private boolean hasTarget = false;
     private int cell = -1;
     private int tagCount = 0;
-    private double txDeg = 0, tyDeg = 0, rollDeg = 0;
+    private double txDeg = 0, tyDeg = 0, aimOffsetDeg = 0;
     private String debug = "";
     private String rawStatus = "";
 
@@ -40,12 +60,15 @@ public class VisionSubsystem {
         return alliance;
     }
 
-    public void setFixedCell(int fixedCell) {
-        this.fixedCell = fixedCell;
+    public void changeTarget(int step) {
+        int n = Target.values().length;
+        target = Target.values()[(target.ordinal() + step + n) % n];
+        alliance = target.alliance;
+        fixedCell = target.cell;
     }
 
-    public int getFixedCell() {
-        return fixedCell;
+    public Target getTarget() {
+        return target;
     }
 
     public void update() {
@@ -83,7 +106,7 @@ public class VisionSubsystem {
         rawStatus = "sees tags " + ids + "   (target accepts " + accept + ")";
 
         int[] count = new int[2];
-        double[] sumTx = new double[2], sumTy = new double[2], sumRoll = new double[2];
+        double[] sumTx = new double[2], sumTy = new double[2], sumOffset = new double[2];
 
         for (FiducialResult fid : fiducials) {
             int id = fid.getFiducialId();
@@ -98,7 +121,7 @@ public class VisionSubsystem {
             count[c]++;
             sumTx[c] += fid.getTargetXDegrees();
             sumTy[c] += fid.getTargetYDegrees();
-            sumRoll[c] += roll;
+            sumOffset[c] += aimOffsetFor(id);
         }
 
         int best = -1;
@@ -113,15 +136,20 @@ public class VisionSubsystem {
         tagCount = count[best];
         txDeg = sumTx[best] / count[best];
         tyDeg = sumTy[best] / count[best];
-        rollDeg = sumRoll[best] / count[best];
+        aimOffsetDeg = sumOffset[best] / count[best];
+    }
+
+    private static double aimOffsetFor(int id) {
+        for (int side : RobotConfig.AIM_SIDE_TAGS) if (side == id) return RobotConfig.AIM_SIDE_OFFSET_DEG;
+        return RobotConfig.AIM_OFFSET_DEG;
+    }
+
+    public double getAimOffsetDeg() {
+        return aimOffsetDeg;
     }
 
     public boolean hasTarget() {
         return hasTarget;
-    }
-
-    public int getCell() {
-        return cell;
     }
 
     public String cellName() {
@@ -146,10 +174,6 @@ public class VisionSubsystem {
         return tyDeg;
     }
 
-    public double getRollDeg() {
-        return rollDeg;
-    }
-
     public String getRawStatus() {
         return rawStatus;
     }
@@ -159,11 +183,7 @@ public class VisionSubsystem {
     }
 
     public double getDistanceIn() {
-        return distanceFor(tyDeg, RobotConfig.CAMERA_PITCH_DEG);
-    }
-
-    public static double distanceFor(double tyDeg, double cameraPitchDeg) {
-        double angle = Math.toRadians(Range.clip(cameraPitchDeg + tyDeg, 1, 89));
+        double angle = Math.toRadians(Range.clip(RobotConfig.CAMERA_PITCH_DEG + tyDeg, 1, 89));
         return (RobotConfig.TAG_HEIGHT_IN - RobotConfig.CAMERA_HEIGHT_IN) / Math.tan(angle);
     }
 

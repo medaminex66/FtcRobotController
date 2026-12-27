@@ -9,38 +9,29 @@ import com.qualcomm.robotcore.util.Range;
 
 public class IndexerSubsystem {
     private final DcMotorEx motor;
-    private boolean feeding = false;
-    private double speedPercent = 100;
-    private double targetTps = 0;
-    private boolean velocityMode = false;
-
     private final ElapsedTime runTimer = new ElapsedTime();
     private final ElapsedTime stillTimer = new ElapsedTime();
-    private double runDirection = 0;
-    private boolean unjamming = false;
     private final ElapsedTime unjamTimer = new ElapsedTime();
+    private double speedPercent = 100;
+    private double runDirection = 0;
+    private boolean velocityMode = false;
+    private boolean feeding = false;
+    private boolean unjamming = false;
     private boolean jamEvent = false;
-    private int jamCount = 0;
+    private double jamGraceS = RobotConfig.INDEXER_JAM_GRACE_S;
+    private double jamTimeS = RobotConfig.INDEXER_JAM_TIME_S;
 
     public IndexerSubsystem(HardwareMap hardwareMap) {
         motor = hardwareMap.get(DcMotorEx.class, RobotConfig.INDEXER);
         motor.setDirection(RobotConfig.INDEXER_DIRECTION);
         motor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         motor.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
-        if (RobotConfig.INDEXER_USE_VELOCITY) {
-            motor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-            velocityMode = true;
-            applyPidf();
-        } else {
-            motor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
-        }
+        useVelocityMode();
     }
 
-    public void applyPidf() {
-        double f = 32767.0 / RobotConfig.INDEXER_MAX_TPS;
-        double p = RobotConfig.INDEXER_P_SCALE * f;
-        double i = 0.1 * p;
-        motor.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, new PIDFCoefficients(p, i, 0, f));
+    public void useAutoJamWait() {
+        jamGraceS = RobotConfig.AUTO_INDEXER_JAM_GRACE_S;
+        jamTimeS = RobotConfig.AUTO_INDEXER_JAM_TIME_S;
     }
 
     public void feed() {
@@ -53,107 +44,89 @@ public class IndexerSubsystem {
         feeding = false;
     }
 
+    public void stop() {
+        runRawPower(0);
+        feeding = false;
+        runDirection = 0;
+        unjamming = false;
+    }
+
     private void run(double direction) {
         if (direction != runDirection) {
             runDirection = direction;
-            runTimer.reset();
-            stillTimer.reset();
-            unjamming = false;
+            restartJamCheck();
         }
-        double fraction = direction * speedPercent / 100.0;
+        if (unjamming && unjamTimer.seconds() >= RobotConfig.INDEXER_UNJAM_BACK_S) restartJamCheck();
 
-        if (unjamming) {
-            if (unjamTimer.seconds() < RobotConfig.INDEXER_UNJAM_BACK_S) {
-                runRawPower(-Math.signum(direction) * RobotConfig.INDEXER_UNJAM_POWER);
-                return;
-            }
-            unjamming = false;
-            runTimer.reset();
-            stillTimer.reset();
-        }
-        if (RobotConfig.INDEXER_JAM_DETECT && fraction != 0 && checkJam()) {
+        double fraction = direction * speedPercent / 100.0;
+        if (!unjamming && fraction != 0 && checkJam()) {
             unjamming = true;
-            unjamTimer.reset();
             jamEvent = true;
-            jamCount++;
+            unjamTimer.reset();
+        }
+        if (unjamming) {
             runRawPower(-Math.signum(direction) * RobotConfig.INDEXER_UNJAM_POWER);
             return;
         }
-        if (RobotConfig.INDEXER_USE_VELOCITY) {
-            useVelocityMode();
-            targetTps = fraction * RobotConfig.INDEXER_SPEED_FRACTION * RobotConfig.INDEXER_MAX_TPS;
-            motor.setVelocity(targetTps);
-        } else {
-            targetTps = 0;
-            motor.setPower(fraction);
-        }
+        useVelocityMode();
+        motor.setVelocity(fraction * RobotConfig.INDEXER_SPEED_FRACTION * RobotConfig.INDEXER_MAX_TPS);
+    }
+
+    private void restartJamCheck() {
+        unjamming = false;
+        runTimer.reset();
+        stillTimer.reset();
     }
 
     private boolean checkJam() {
-        if (runTimer.seconds() < RobotConfig.INDEXER_JAM_GRACE_S
+        if (runTimer.seconds() < jamGraceS
                 || Math.abs(motor.getVelocity()) > RobotConfig.INDEXER_JAM_MIN_TPS) {
             stillTimer.reset();
             return false;
         }
-        return stillTimer.seconds() > RobotConfig.INDEXER_JAM_TIME_S;
+        return stillTimer.seconds() > jamTimeS;
     }
 
-    public boolean isJammed() {
-        return unjamming;
-    }
-
-    public int getJamCount() {
-        return jamCount;
-    }
-
-    public boolean consumeJamEvent() {
-        boolean e = jamEvent;
-        jamEvent = false;
-        return e;
-    }
-
-    public void runRawPower(double power) {
+    private void runRawPower(double power) {
         if (velocityMode) {
             motor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
             velocityMode = false;
         }
-        targetTps = 0;
         motor.setPower(power);
     }
 
-    public void useVelocityMode() {
-        if (!velocityMode) {
-            motor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-            velocityMode = true;
-            applyPidf();
-        }
+    private void useVelocityMode() {
+        if (velocityMode) return;
+        motor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+        velocityMode = true;
+        double f = 32767.0 / RobotConfig.INDEXER_MAX_TPS;
+        double p = RobotConfig.INDEXER_P_SCALE * f;
+        motor.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, new PIDFCoefficients(p, 0.1 * p, 0, f));
     }
 
-    public void adjustSpeed(double deltaPercent) {
-        speedPercent = Range.clip(speedPercent + deltaPercent, 0, 100);
+    public void setSpeed(double percent) {
+        speedPercent = Range.clip(percent, 0, 100);
     }
 
     public double getSpeedPercent() {
         return speedPercent;
     }
 
-    public double getVelocityTps() {
-        return motor.getVelocity();
-    }
-
-    public double getTargetTps() {
-        return targetTps;
-    }
-
-    public void stop() {
-        runRawPower(0);
-        targetTps = 0;
-        feeding = false;
-        runDirection = 0;
-        unjamming = false;
+    public double getTravel() {
+        return Math.signum(RobotConfig.INDEX_POWER) * motor.getCurrentPosition();
     }
 
     public boolean isFeeding() {
         return feeding;
+    }
+
+    public boolean isJammed() {
+        return unjamming;
+    }
+
+    public boolean consumeJamEvent() {
+        boolean e = jamEvent;
+        jamEvent = false;
+        return e;
     }
 }

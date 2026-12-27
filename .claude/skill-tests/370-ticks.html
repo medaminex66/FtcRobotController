@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>370 ticks</title>
+<meta name="claude:search" content="A scroll-driven page showing how an FTC robot feeds a NECTAR from its colour sensor to the shooter wheels. Scrolling turns the auger one encoder tick at a time. It looks like a yellow dot-matrix car dashboard that flips to negative when a NECTAR is next.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;700&family=Jersey+10&display=swap">
+<style>
+:root{--y:#ffc400;--k:#1d1400;--bg:var(--y);--ink:var(--k)}
+html{background:var(--y);color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--y);color:var(--k);font:500 18px/1.5 Barlow,"Arial Narrow",sans-serif;overflow-x:clip}
+h1,h2,.big{font-family:"Jersey 10",Barlow,sans-serif;font-weight:400;line-height:.92;margin:0;text-wrap:balance}
+#ride{height:1100vh;height:1100svh;position:relative}
+.pin{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden;background:var(--bg);color:var(--ink)}
+.neg{--bg:var(--k);--ink:var(--y)}
+canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}
+.grid{position:absolute;inset:0;background:linear-gradient(var(--bg) 1px,transparent 1px) 0 0/100% var(--c),linear-gradient(90deg,var(--bg) 1px,transparent 1px) 0 0/var(--c) 100%}
+.say{position:absolute;left:clamp(20px,4vw,64px);bottom:clamp(28px,8vh,84px);width:min(33vw,430px)}
+.say h1,.say h2{font-size:clamp(40px,4.6vw,72px)}
+.say p{margin:14px 0 0}
+.beat{display:none}.beat.on{display:block}
+.read{position:absolute;left:clamp(20px,4vw,64px);top:clamp(20px,5vh,48px);display:grid;gap:2px}
+.read b{font:400 34px/1 "Jersey 10",Barlow,sans-serif;font-variant-numeric:tabular-nums}
+.tag{position:absolute;font-weight:700;font-size:15px;background:var(--bg);padding:1px 7px;transform:translateY(-50%);white-space:nowrap}
+.after{background:var(--k);color:var(--y);padding:clamp(64px,12vh,130px) clamp(20px,4vw,64px)}
+.after h2{font-size:clamp(44px,6vw,88px);max-width:15ch}
+.stops{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:56px 0 0;border-top:3px solid}
+.stops div{padding:22px 28px 8px 0}
+.stops .big{font-size:clamp(56px,8vw,120px)}
+.stops p{margin:10px 0 0;max-width:34ch}
+.check{background:var(--y);color:var(--k);padding:clamp(56px,10vh,110px) clamp(20px,4vw,64px)}
+.check h2{font-size:clamp(40px,5vw,72px)}
+.check ul{list-style:none;padding:0;margin:32px 0 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 56px}
+.check code{font:700 1em Barlow,sans-serif;overflow-wrap:anywhere}
+.note{margin:56px 0 0;font-size:15px;max-width:75ch}
+@media(max-width:760px){
+ .say{width:auto;right:0;left:0;bottom:0;padding:16px 20px 26px;background:var(--bg);min-height:33%}
+ .read{left:20px;right:20px;top:14px;grid-template-columns:auto auto 1fr;gap:0 12px;align-items:baseline;font-size:15px}.read b{font-size:26px}.read>span:first-child{display:none}#state{text-align:right;grid-column:3}
+ .say h1,.say h2{font-size:38px}.say p{font-size:16px;margin-top:8px}
+ .stops,.check ul{grid-template-columns:minmax(0,1fr)}.stops div{border-bottom:2px solid;padding-bottom:20px}
+}
+</style></head><body>
+<section id="ride" aria-label="A NECTAR's trip through the robot, driven by scrolling">
+<div class="pin" id="pin">
+ <canvas id="cv" aria-hidden="true"></canvas><div class="grid" aria-hidden="true"></div>
+ <span class="tag" id="tw">shooter wheels</span><span class="tag" id="ts">colour sensor</span>
+ <div class="read"><span>Auger, past the sensor</span><b><span id="tick">0</span> ticks</b><span id="state">Auger turning</span></div>
+ <div class="say" id="say">
+  <div class="beat on"><h1>370 ticks to notice a NECTAR</h1><p>Scroll to turn the auger. The ring is a POLLEN and wants 2480 RPM. The solid ball coming up behind it is a NECTAR and wants 3280.</p></div>
+  <div class="beat"><h2>The POLLEN goes first</h2><p>Pieces sit 788 ticks apart, so this one is gone 418 ticks before the NECTAR even reaches the sensor.</p></div>
+  <div class="beat"><h2>Seen. Now stop.</h2><p>The sensor catches the colour and the target jumps 800 RPM. Keep scrolling: the auger holds still until both wheels are within 50.</p></div>
+  <div class="beat"><h2>Last 370</h2><p>At 90% indexer speed this stretch takes about a quarter of a second. That is why the auger had to wait.</p></div>
+  <div class="beat"><h2>Shot. The wheels lose 366.</h2><p>That dip is how the robot knows something left. It pauses again, 0.6 seconds at most, while they climb back.</p></div>
+  <div class="beat"><h2>315 more, to be sure</h2><p>The robot holds NECTAR speed a little past the wheels, in case the piece was running late.</p></div>
+  <div class="beat"><h2>Back to POLLEN</h2><p>Target drops to 2480. The wheels have no brake, so the auger waits for them to coast down.</p></div>
+  <div class="beat"><h2>And the next one leaves</h2><p>788 ticks behind, at its own speed.</p></div>
+ </div>
+</div></section>
+<section class="after"><h2>The auger stops three times for one NECTAR</h2>
+<div class="stops">
+<div><span class="big">0</span><p>Sensor sees it. Wheels climb from 2480 to 3280. The feed is forced after 2 seconds of holding A.</p></div>
+<div><span class="big">370</span><p>It leaves. Wheels drop by 366 RPM or more, and the auger gives them up to 0.6 seconds.</p></div>
+<div><span class="big">685</span><p>The robot forgets it. Wheels coast back down to 2480 before the next POLLEN is fed.</p></div>
+</div></section>
+<section class="check"><h2>Two numbers still at zero</h2><ul>
+<li><code>NECTAR_PATH_TICKS[1]</code> is the upper sensor's distance. While it is 0 the upper sensor can't place a NECTAR, so the lower one works alone.</li>
+<li><code>POLLEN_SHOT_DROP_RPM</code> is the dip that counts as a POLLEN shot. While it is 0 the auger never pauses after a POLLEN leaves.</li></ul>
+<p class="note">Drawn from the values in RobotConfig and the logic in NectarSubsystem, not from a robot log. A path or tune saved on the Control Hub overrides those values. The robot shape is a sketch; the tick distances are to scale.</p></section>
+<script>
+{
+const LOW=370,GAP=788,FORGET=LOW+.4*GAP,POL=2480,NEC=3280,DROP=366;
+const $=i=>document.getElementById(i),clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v)),mix=(a,b,t)=>a+(b-a)*t;
+// each beat: scroll window, auger ticks at its ends, wheel RPM at its ends
+const B=[
+ [0,.07,-660,-560,POL,POL],[.07,.27,-560,0,POL,POL],[.27,.43,0,0,POL,NEC],[.43,.56,0,LOW,NEC,NEC],
+ [.56,.67,LOW,LOW,NEC-DROP,NEC],[.67,.77,LOW,FORGET,NEC,NEC],[.77,.89,FORGET,FORGET,NEC,POL],[.89,1,FORGET,LOW+GAP+130,POL,POL]];
+const at=p=>{let i=B.findIndex(b=>p<b[1]);if(i<0)i=B.length-1;const b=B[i],t=clamp((p-b[0])/(b[1]-b[0])),e=i==2||i==4||i==6?1-(1-t)**2.4:t;return{i,T:mix(b[2],b[3],t),rpm:mix(b[4],b[5],e)}};
+const F={0:'01110100011001110101110011000101110',1:'00100011000010000100001000010001110',2:'01110100010000100010001000100011111',3:'11111000100010000010000011000101110',4:'00010001100101010010111110001000010',5:'11111100001111000001000011000101110',6:'00110010001000011110100011000101110',7:'11111000010001000100010000100001000',8:'01110100011000101110100011000101110',9:'01110100011000101111000010001001100'};
+const cv=$('cv'),g=cv.getContext('2d'),lo=document.createElement('canvas'),c=lo.getContext('2d',{willReadFrequently:true});
+const BAY=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
+const still=matchMedia('(prefers-reduced-motion: reduce)');
+let W,H,C,phone,p=-1,spin=0,last=0,beat=-1,key='';
+function size(){const r=$('pin').getBoundingClientRect();phone=r.width<=760;C=phone?5:7;W=Math.ceil(r.width/C);H=Math.ceil(r.height/C);
+ for(const k of[cv,lo]){k.width=W;k.height=H}cv.style.width=W*C+'px';cv.style.height=H*C+'px';$('pin').style.setProperty('--c',C+'px');key=''}
+function draw(s){
+ const vh=phone?H*.66:H,top=vh*(phone?.27:.2),k=vh*(phone?.46:.52)/LOW,R=phone?W*.34:Math.min(W*.22,H*.5),cx=phone?W*.77:W*.85,P=GAP/2*k,sy=top+LOW*k;
+ c.fillStyle='#000';c.fillRect(0,0,W,H);c.lineCap='butt';
+ const yo=s=>top-s*k; // s = ticks past the wheels
+ c.save();c.beginPath();c.rect(0,top+R*.16,W,H);c.clip();
+ const off=((-(s.T-LOW)*k+P*.5)%P+P)%P,strand=(y,back)=>{c.beginPath();for(let a=0;a<=20;a++){const t=a/20*Math.PI,x=cx+(back?1:-1)*R*Math.cos(t),yy=y-(back?P/2:0)-a/20*P/2;a?c.lineTo(x,yy):c.moveTo(x,yy)}c.stroke()};
+ for(let y=off-P;y<H+2*P;y+=P){c.strokeStyle='#4a4a4a';c.lineWidth=P*.12;strand(y+top,true)}
+ c.fillStyle='#777';c.fillRect(cx-R*.13,0,R*.26,H);
+ for(let y=off-P;y<H+2*P;y+=P){c.strokeStyle='#fff';c.lineWidth=P*.15;strand(y+top,false)}
+ c.restore();
+ const r=Math.min(P*.33,R*.42);
+ [[LOW-GAP,0],[LOW,1],[LOW+GAP,0]].forEach(([a,n])=>{const y=yo(s.T-a);if(y<-r*2||y>H+r*2)return;
+  c.fillStyle='#000';c.beginPath();c.arc(cx,y,r*1.16,0,7);c.fill();
+  if(n){c.fillStyle='#fff';c.beginPath();c.arc(cx,y,r,0,7);c.fill();c.fillStyle='#666';c.beginPath();c.arc(cx-r*.34,y-r*.34,r*.27,0,7);c.fill()}
+  else{c.strokeStyle='#fff';c.lineWidth=Math.max(2,r*.2);c.beginPath();c.arc(cx,y,r*.88,0,7);c.stroke()}});
+ const wr=R*.42;for(const d of[-1,1]){const x=cx+d*(r+wr*.96);c.fillStyle='#000';c.beginPath();c.arc(x,top,wr*1.12,0,7);c.fill();c.fillStyle='#fff';c.beginPath();c.arc(x,top,wr,0,7);c.fill();c.fillStyle='#000';
+  for(let q=0;q<5;q++){const a=-d*spin+q*Math.PI*.4;c.beginPath();c.arc(x+Math.cos(a)*wr*.58,top+Math.sin(a)*wr*.58,wr*.2,0,7);c.fill()}}
+ const seen=Math.abs(s.T)<90;c.fillStyle='#fff';const x0=cx-R*1.12;c.fillRect(x0-5,sy-3,5,7);for(let x=x0;x<cx+(seen?-r*1.2:R);x+=seen?2:5)c.fillRect(x,sy,seen?2:2,seen?2:1);
+ // RPM, set vertically, reading upward
+ const d=String(Math.round(s.rpm)).padStart(4,'0'),u=phone?Math.floor(Math.min(vh*.8/23,W*.3/7)):Math.floor(Math.min(H*.92/23,W*.135/7)),gx=phone?3:Math.round(W*.355),gy=Math.round(phone?vh*.98:H*.5+23*u/2);
+ c.fillStyle='#fff';[...d].forEach((ch,n)=>{for(let q=0;q<35;q++)if(F[ch][q]==='1')c.fillRect(gx+Math.floor(q/5)*u,gy-(n*6+q%5+1)*u,u,u)});
+ // threshold to a dot-matrix panel, with unlit dots left faintly visible
+ const im=c.getImageData(0,0,W,H),a=im.data,neg=s.i>=2&&s.i<=5,on=neg?[255,196,0]:[29,20,0],no=neg?[45,33,2]:[246,187,0];
+ for(let y=0,q=0;y<H;y++)for(let x=0;x<W;x++,q+=4){const v=a[q]>(BAY[(y&3)*4+(x&3)]+.5)*16?on:no;a[q]=v[0];a[q+1]=v[1];a[q+2]=v[2]}
+ g.putImageData(im,0,0);
+ $('pin').classList.toggle('neg',neg);$('tick').textContent=Math.round(s.T);
+ $('state').textContent=s.i==2||s.i==4||s.i==6?'Auger stopped':'Auger turning';
+ const tx=(cx-R*1.12-7)*C;for(const[e,y]of[[$('tw'),top],[$('ts'),sy]]){e.style.top=y*C+'px';e.style.right=innerWidth-(e.id=='tw'?(cx-r-wr*2.1)*C:tx)+'px';if(phone){e.style.top=(e.id=='tw'?y-wr-3:y+r*1.16+3)*C+'px';e.style.right='8px'}}
+ if(s.i!==beat){beat=s.i;[...$('say').children].forEach((e,n)=>e.classList.toggle('on',n==beat))}
+}
+function loop(t){const r=$('ride').getBoundingClientRect(),q=clamp(-r.top/(r.height-innerHeight)),dt=Math.min(50,t-last);last=t;
+ p=p<0||still.matches?q:Math.abs(q-p)<.00004?q:p+(q-p)*(1-Math.exp(-dt/90));
+ if(r.bottom>0){const s=at(p);if(!still.matches)spin+=dt*s.rpm/420000;const n=[p.toFixed(5),W,H,still.matches?0:Math.round(spin*30)].join();if(n!==key){key=n;draw(s)}}
+ requestAnimationFrame(loop)}
+new ResizeObserver(size).observe($('pin'));size();requestAnimationFrame(loop);
+}
+</script></body></html>

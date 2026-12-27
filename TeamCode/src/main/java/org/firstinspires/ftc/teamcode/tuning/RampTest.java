@@ -11,13 +11,11 @@ import org.firstinspires.ftc.teamcode.subsystems.RobotConfig;
 @TeleOp(name = "Ramp Test", group = "Tuning")
 public class RampTest extends LinearOpMode {
 
-    private static final double SWEEP_PER_S = 0.05;
-
     @Override
     public void runOpMode() {
         RampSubsystem ramp = new RampSubsystem(hardwareMap);
-        double downPos = ramp.getDownPos();
-        double upPos = ramp.getUpPos();
+        double downPos = ramp.getPos1();
+        double upPos = ramp.getPos2();
         double pos = downPos;
         boolean atUp = false;
         boolean sweeping = false;
@@ -41,12 +39,12 @@ public class RampTest extends LinearOpMode {
             if (gamepad1.dpadDownWasPressed()) { pos = Range.clip(pos - step, 0, 1); sweeping = false; }
             if (gamepad1.crossWasPressed()) {
                 downPos = pos;
-                RampSubsystem.saveSpots(downPos, upPos);
+                ramp.saveSpots(downPos, upPos);
                 saved = String.format("DOWN %.2f saved to the Control Hub", downPos);
             }
             if (gamepad1.triangleWasPressed()) {
                 upPos = pos;
-                RampSubsystem.saveSpots(downPos, upPos);
+                ramp.saveSpots(downPos, upPos);
                 saved = String.format("UP %.2f saved to the Control Hub", upPos);
             }
             if (gamepad1.circleWasPressed()) {
@@ -59,13 +57,13 @@ public class RampTest extends LinearOpMode {
                 sweeping = true;
             }
             if (gamepad1.optionsWasPressed()) {
-                RampSubsystem.clearSaved();
+                ramp.clearSaved();
                 downPos = RobotConfig.RAMP_DOWN_POS;
                 upPos = RobotConfig.RAMP_UP_POS;
                 saved = "saved spots forgotten: back to RobotConfig";
             }
             if (sweeping) {
-                double move = SWEEP_PER_S * dt;
+                double move = RobotConfig.RAMP_TEST_SWEEP_PER_S * dt;
                 if (Math.abs(sweepTarget - pos) <= move) {
                     pos = sweepTarget;
                     sweeping = false;

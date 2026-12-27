@@ -11,20 +11,9 @@ import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 public class IndexerColorSubsystem {
     public enum Seen { NOTHING, RED, BLUE }
 
-    public static float RED_HUE_LOW = 330, RED_HUE_HIGH = 40;
-    public static float BLUE_HUE_LOW = 190, BLUE_HUE_HIGH = 260;
-    public static float MIN_SATURATION = 0.35f;
-    public static float MIN_VALUE = 0.02f;
-    public static int STABLE_LOOPS = 2;
-    public static int STABLE_LOOPS_WITH_DISTANCE = 1;
-    public static int CLEAR_LOOPS = 3;
-    public static boolean USE_DISTANCE = true;
-    public static double PRESENT_CM = 5.0;
-    public static float DEFAULT_GAIN = 8;
-
     private final NormalizedColorSensor sensor;
     private final DistanceSensor distance;
-    private float gain = DEFAULT_GAIN;
+    private float gain = RobotConfig.COLOR_GAIN;
     private final float[] hsv = new float[3];
     private NormalizedRGBA rgba = new NormalizedRGBA();
     private double distCm = Double.NaN;
@@ -33,13 +22,7 @@ public class IndexerColorSubsystem {
     private Seen seen = Seen.NOTHING;
     private Seen candidate = Seen.NOTHING;
     private int sameCount = 0;
-    private boolean newPiece = false;
-
     private final String name;
-
-    public IndexerColorSubsystem(HardwareMap hardwareMap) {
-        this(hardwareMap, RobotConfig.INDEXER_COLOR);
-    }
 
     public IndexerColorSubsystem(HardwareMap hardwareMap, String configName) {
         name = configName;
@@ -58,28 +41,27 @@ public class IndexerColorSubsystem {
         return name;
     }
 
-    public void update() {
+    public boolean update() {
         rgba = sensor.getNormalizedColors();
         toHsv(rgba.red, rgba.green, rgba.blue, hsv);
 
         distCm = distance != null ? distance.getDistance(DistanceUnit.CM) : Double.NaN;
         boolean useDistance = usesDistance();
-        present = !useDistance || distCm <= PRESENT_CM;
+        present = !useDistance || distCm <= RobotConfig.COLOR_PRESENT_CM;
 
         Seen now = Seen.NOTHING;
-        if (present && hsv[1] >= MIN_SATURATION && hsv[2] >= MIN_VALUE) {
-            if (hsv[0] >= RED_HUE_LOW || hsv[0] <= RED_HUE_HIGH) now = Seen.RED;
-            else if (hsv[0] >= BLUE_HUE_LOW && hsv[0] <= BLUE_HUE_HIGH) now = Seen.BLUE;
+        if (present && hsv[1] >= RobotConfig.COLOR_MIN_SATURATION && hsv[2] >= RobotConfig.COLOR_MIN_VALUE) {
+            if (hsv[0] >= RobotConfig.COLOR_RED_HUE_LOW || hsv[0] <= RobotConfig.COLOR_RED_HUE_HIGH) now = Seen.RED;
+            else if (hsv[0] >= RobotConfig.COLOR_BLUE_HUE_LOW && hsv[0] <= RobotConfig.COLOR_BLUE_HUE_HIGH) now = Seen.BLUE;
         }
 
         if (now == candidate) sameCount++;
         else { candidate = now; sameCount = 1; }
-        int needed = candidate == Seen.NOTHING ? CLEAR_LOOPS
-                : useDistance ? STABLE_LOOPS_WITH_DISTANCE : STABLE_LOOPS;
-        if (sameCount >= needed && candidate != seen) {
-            seen = candidate;
-            if (seen != Seen.NOTHING) newPiece = true;
-        }
+        int needed = candidate == Seen.NOTHING ? RobotConfig.COLOR_CLEAR_LOOPS
+                : useDistance ? RobotConfig.COLOR_STABLE_LOOPS_WITH_DISTANCE : RobotConfig.COLOR_STABLE_LOOPS;
+        if (sameCount < needed || candidate == seen) return false;
+        seen = candidate;
+        return seen != Seen.NOTHING;
     }
 
     public Seen getSeen() {
@@ -90,10 +72,8 @@ public class IndexerColorSubsystem {
         return seen != Seen.NOTHING;
     }
 
-    public boolean consumeNewPiece() {
-        boolean n = newPiece;
-        newPiece = false;
-        return n;
+    public boolean seesColorNow() {
+        return seesColor() && candidate != Seen.NOTHING;
     }
 
     public void setGain(float gain) {
@@ -115,7 +95,7 @@ public class IndexerColorSubsystem {
     }
 
     public boolean usesDistance() {
-        return USE_DISTANCE && distance != null && !Double.isNaN(distCm);
+        return RobotConfig.COLOR_USE_DISTANCE && distance != null && !Double.isNaN(distCm);
     }
 
     public boolean isPresent() {
